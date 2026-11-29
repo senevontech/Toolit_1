@@ -13,7 +13,10 @@ cp .env.example .env.local   # set NEXT_PUBLIC_API_URL / NEXT_PUBLIC_SITE_URL
 npm install
 npm run dev                  # http://localhost:3000
 npm run build                # static export -> frontend/dist
-npm run typecheck
+npm run lint                 # ESLint (next/core-web-vitals)
+npm run typecheck            # tsc + tool-registry check
+npm test                     # logic tests for tool helpers
+python scripts/generate-og-images.py   # regenerate social preview images (needs Pillow)
 ```
 
 ## Backend
@@ -24,6 +27,7 @@ cp .env.example .env
 npm install
 pip install -r requirements.txt
 npm run start:dev            # http://localhost:5000
+npm test                     # file validation + job runner tests
 ```
 
 System dependencies (installed automatically in the Docker image):
@@ -62,4 +66,15 @@ Health check: `GET /api/health`
 3. Map the slug to the component in `frontend/src/components/tools/ToolRenderer.tsx`.
 4. Optionally add FAQs in `frontend/src/lib/toolContent.ts`.
 
-`npm run typecheck` fails if a tool is listed without a component.
+5. Run `python scripts/generate-og-images.py` to create its social preview image.
+6. Optional: add a Hindi landing page in `frontend/src/lib/i18n/hi.ts`.
+
+`npm run typecheck` fails if a tool is listed without a component, or if `toolContent.ts` references an unknown slug.
+
+Tools that upload files must set `processing: "server"` in `tools.ts` so the page shows the correct privacy notice.
+
+## Notes
+
+- `@next/next/no-img-element` is disabled: previews use `blob:`/`data:` URLs and the static export sets `images.unoptimized`, so `next/image` adds nothing.
+- The AI background remover loads Transformers.js (Apache-2.0) and the MODNet model (Apache-2.0) from a CDN on first use. Avoid `@imgly/background-removal` — it is AGPL-3.0.
+- CI (`.github/workflows/ci.yml`) runs lint, type checks, tests and builds for both apps.
