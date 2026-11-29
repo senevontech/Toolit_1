@@ -2,13 +2,16 @@
   "name": "tools-frontend",
   "private": true,
   "scripts": {
-    "dev": "node scripts/clean-next.mjs .next-dev && next dev",
-    "build": "node scripts/clean-next.mjs && next build && node scripts/copy-export-to-dist.mjs",
-    "clean": "node scripts/clean-next.mjs && node scripts/clean-next.mjs .next-dev",
+    "dev": "node scripts/clean-next.mjs dev && next dev",
+    "build": "node scripts/clean-next.mjs build && next build && node scripts/copy-export-to-dist.mjs",
+    "clean": "node scripts/clean-next.mjs all",
     "start": "next start",
-    "typecheck": "tsc --noEmit && node scripts/check-tools.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit && node scripts/check-tools.mjs",
+    "lint": "next lint",
     "test": "node scripts/test-tool-logic.cjs",
-    "lint": "next lint"
+    "test:smoke": "node scripts/smoke-test.cjs",
+    "validate:env": "node scripts/validate-env.mjs",
+    "verify": "npm run validate:env && npm run typecheck && npm run lint && npm test && npm run build && npm run test:smoke"
   },
   "dependencies": {
     "browser-image-compression": "^2.0.2",
@@ -39,6 +42,7 @@
     "eslint-config-next": "^14.2.35",
     "postcss": "^8.5.6",
     "tailwindcss": "^3.4.19",
+    "tsx": "^4.20.5",
     "typescript": "^5.0.0"
   }
 }

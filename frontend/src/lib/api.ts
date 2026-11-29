@@ -1,11 +1,7 @@
-const rawApiUrl = process.env.NEXT_PUBLIC_API_URL?.trim();
+import { getPublicApiUrl } from "@/lib/env";
 
-export const API_URL =
-  rawApiUrl && rawApiUrl.length > 0
-    ? rawApiUrl.replace(/\/$/, "")
-    : process.env.NODE_ENV === "development"
-      ? "http://127.0.0.1:5000"
-      : "";
+// validated by lib/env.ts (throws on a malformed NEXT_PUBLIC_API_URL)
+export const API_URL = getPublicApiUrl();
 
 export function apiEndpoint(endpoint: string) {
   const normalizedEndpoint = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;

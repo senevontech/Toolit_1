@@ -3,8 +3,7 @@ import "./tools-common.css";
 import type { Metadata, Viewport } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { Outfit } from "next/font/google";
-import { Zap, Home } from "lucide-react";
+import { Zap, Home, Menu } from "lucide-react";
 
 import Footer from "@/components/layout/Footer";
 import LoadingCurtain from "@/components/layout/LoadingCurtain";
@@ -19,13 +18,6 @@ import {
   siteName,
   siteUrl,
 } from "@/lib/seo";
-
-const outfit = Outfit({
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700", "800"],
-  display: "swap",
-  variable: "--font-geometric",
-});
 
 export const metadata: Metadata = {
   metadataBase: siteMetadataBase,
@@ -91,7 +83,7 @@ export default function RootLayout({
   }));
 
   return (
-    <html lang="en" className={`${outfit.variable} scroll-smooth`}>
+    <html lang="en" className="scroll-smooth">
       <body
         style={{
           background: "var(--nm-bg, #111827)",
@@ -152,7 +144,7 @@ export default function RootLayout({
           </div>
 
           <nav className="site-category-strip" aria-label="Tool categories">
-            <div className="site-category-strip__inner">
+            <div className="site-category-strip__desktop">
               {navCategories.map((category) => (
                 <Link
                   key={category.value}
@@ -163,6 +155,24 @@ export default function RootLayout({
                 </Link>
               ))}
             </div>
+
+            <details className="site-category-strip__mobile">
+              <summary className="site-category-strip__toggle">
+                <Menu size={16} />
+                Categories
+              </summary>
+              <div className="site-category-strip__inner">
+                {navCategories.map((category) => (
+                  <Link
+                    key={category.value}
+                    href={`/tools?category=${encodeURIComponent(category.value)}#tools`}
+                    className="site-category-strip__link"
+                  >
+                    {category.label}
+                  </Link>
+                ))}
+              </div>
+            </details>
           </nav>
 
         </header>

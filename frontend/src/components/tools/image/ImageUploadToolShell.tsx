@@ -32,7 +32,6 @@ function formatFileSize(size: number) {
 
 export default function ImageUploadToolShell({
   title,
-  description,
   actionLabel,
   settingsTitle,
   settings,
@@ -78,16 +77,8 @@ export default function ImageUploadToolShell({
   };
 
   return (
-    <div className="tool-container">
-      <div className="space-y-8">
-        <div>
-          <p className="tool-subtitle uppercase tracking-[0.18em]">Image Tool</p>
-          <h2 className="tool-title mt-3">{title}</h2>
-          <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-400">
-            {description}
-          </p>
-        </div>
-
+    <div className="tool-container tool-shell tool-shell--image">
+      <div className="space-y-6">
         <section className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
           <div className="space-y-5">
             <label className="upload-zone cursor-pointer">
@@ -156,13 +147,17 @@ export default function ImageUploadToolShell({
 
           <div className="space-y-5">
             <section className="neu-card p-6">
-              <h3 className="text-lg font-bold text-slate-100">{settingsTitle}</h3>
+              <h2 className="text-sm font-bold uppercase tracking-[0.14em] text-slate-500">
+                {settingsTitle}
+              </h2>
               <div className="mt-4 space-y-4">{settings}</div>
             </section>
 
             <section className="neu-card p-6">
-              <h3 className="text-lg font-bold text-slate-100">Action</h3>
-              <p className="mt-3 text-sm leading-7 text-slate-400">{note}</p>
+              <h2 className="text-sm font-bold uppercase tracking-[0.14em] text-slate-500">
+                Action
+              </h2>
+              <p className="mt-3 text-sm leading-6 text-slate-400">{note}</p>
               {error ? (
                 <p className="mt-3 rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-200">
                   {error}
@@ -185,11 +180,14 @@ export default function ImageUploadToolShell({
           <section className="neu-card p-6">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <p className="tool-subtitle uppercase tracking-[0.18em]">Result</p>
-                <h3 className="mt-2 text-2xl font-bold text-slate-100">{resultTitle}</h3>
-                <p className="mt-2 text-sm leading-7 text-slate-400">
-                  {processed.summary || "Your processed image is ready to preview and download."}
-                </p>
+                <h2 className="text-sm font-bold uppercase tracking-[0.14em] text-slate-500">
+                  {resultTitle}
+                </h2>
+                {processed.summary ? (
+                  <p className="mt-2 text-sm leading-6 text-slate-400">
+                    {processed.summary}
+                  </p>
+                ) : null}
               </div>
               <button
                 type="button"

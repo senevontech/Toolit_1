@@ -98,12 +98,19 @@ const TOOL_ICON: Record<string, LucideIcon> = {
   "base64-tool": Code2,
 };
 
-const FEATURED_PRIMARY_SLUGS = ["image-compressor", "merge-pdf"];
-const FEATURED_SECONDARY_SLUGS = [
+const FEATURED_PRIMARY_SLUGS = [
+  "image-compressor",
+  "merge-pdf",
   "pdf-to-word",
-  "qr-generator",
   "image-resizer",
+  "pdf-to-excel",
+];
+const FEATURED_SECONDARY_SLUGS = [
   "word-to-pdf",
+  "split-pdf",
+  "png-jpg-converter",
+  "qr-generator",
+  "json-formatter",
 ];
 
 const HERO_TITLE = "TOOLMITRA";
@@ -144,6 +151,32 @@ const BASE_SHADOW_STRONG_RGB: RGBColor = { red: 0, green: 0, blue: 0 };
 const INITIAL_RGB: RGBColor = { red: 244, green: 244, blue: 245 };
 
 const clampChannel = (value: number) => Math.max(0, Math.min(255, Math.round(value)));
+
+const parseStoredRgb = (value: string | undefined): RGBColor | null => {
+  if (!value) return null;
+
+  const rgbMatch = value.match(
+    /rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*[\d.]+\s*)?\)/
+  );
+  if (rgbMatch) {
+    return {
+      red: clampChannel(Number(rgbMatch[1])),
+      green: clampChannel(Number(rgbMatch[2])),
+      blue: clampChannel(Number(rgbMatch[3])),
+    };
+  }
+
+  const hex = value.trim().replace("#", "");
+  if (hex.length === 6 && /^[\da-fA-F]{6}$/.test(hex)) {
+    return {
+      red: clampChannel(parseInt(hex.slice(0, 2), 16)),
+      green: clampChannel(parseInt(hex.slice(2, 4), 16)),
+      blue: clampChannel(parseInt(hex.slice(4, 6), 16)),
+    };
+  }
+
+  return null;
+};
 
 const mixRgb = (base: RGBColor, target: RGBColor, amount: number): RGBColor => ({
   red: clampChannel(base.red + (target.red - base.red) * amount),
@@ -273,7 +306,8 @@ export default function Home() {
   const [rgb, setRgb] = useState<RGBColor>(INITIAL_RGB);
   const [isThemeMeterOpen, setIsThemeMeterOpen] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
-  const [themeMode, setThemeMode] = useState<ThemeMode>("night");
+  const [themeMode, setThemeMode] = useState<ThemeMode>("day");
+  const [hasRestoredTheme, setHasRestoredTheme] = useState(false);
 
   const primaryFeaturedTools = useMemo(
     () => tools.filter((t) => FEATURED_PRIMARY_SLUGS.includes(t.slug)),
@@ -394,10 +428,10 @@ export default function Home() {
     const footerTextSoft = rgbaString(footerText, 0.58);
     const footerBorder = rgbaString(footerText, 0.16);
     const accentShadowDark = mixRgb(accent, BASE_SHADOW_STRONG_RGB, 0.62);
-    const accentShadowLight = mixRgb(accent, WHITE_RGB, 0.18);
+    const accentShadowLight = mixRgb(accent, WHITE_RGB, 0.1);
     const shadowDark = mixRgb(bg, BASE_SHADOW_RGB, 0.6);
     const shadowDarkStrong = mixRgb(bg, BASE_SHADOW_STRONG_RGB, 0.76);
-    const shadowLight = mixRgb(surface, WHITE_RGB, 0.18);
+    const shadowLight = mixRgb(surface, WHITE_RGB, 0.09);
 
     return {
       accent,
@@ -468,7 +502,23 @@ export default function Home() {
   );
 
   useEffect(() => {
-    setThemeMode(getSavedThemeMode());
+    const savedMode = getSavedThemeMode();
+    setThemeMode(savedMode);
+
+    try {
+      const saved = localStorage.getItem("nm-theme");
+      if (saved) {
+        const vars = JSON.parse(saved) as Record<string, string>;
+        const savedAccent = parseStoredRgb(vars["--nm-accent"]);
+        if (savedAccent) {
+          setRgb(savedAccent);
+        }
+      }
+    } catch {
+      // Ignore invalid saved theme payloads and keep defaults.
+    }
+
+    setHasRestoredTheme(true);
 
     const handleThemeModeChange = (event: Event) => {
       setThemeMode((event as CustomEvent<ThemeMode>).detail);
@@ -479,6 +529,10 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
+    if (!hasRestoredTheme) {
+      return;
+    }
+
     const root = document.documentElement;
     const vars = pageThemeStyle as Record<string, string>;
 
@@ -488,7 +542,7 @@ export default function Home() {
 
     // Persist so other pages (e.g. /tools) can inherit the theme
     try { localStorage.setItem("nm-theme", JSON.stringify(vars)); } catch {}
-  }, [pageThemeStyle]);
+  }, [hasRestoredTheme, pageThemeStyle]);
 
   useEffect(() => {
     const body = document.body;

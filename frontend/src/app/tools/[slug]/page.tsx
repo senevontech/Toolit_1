@@ -24,7 +24,6 @@ import { getToolBySlug, tools, type ToolMeta } from "@/lib/tools";
 import { TOOL_CONTENT, type FAQ } from "@/lib/toolContent";
 import {
   buildBreadcrumbStructuredData,
-  buildToolDescription,
   buildToolMetadata,
   buildToolStructuredData,
 } from "@/lib/seo";
@@ -143,53 +142,6 @@ export function generateMetadata({
   return buildToolMetadata(tool);
 }
 
-function getBenefits(toolName: string, category: string) {
-  switch (category) {
-    case "Image Tools":
-      return [
-        `Use ${toolName} without installing desktop software.`,
-        "Process files quickly in a browser-based workflow.",
-        "Handle common optimization tasks from desktop or mobile.",
-      ];
-    case "Document Tools":
-      return [
-        `Use ${toolName} for quick PDF and document workflows.`,
-        "Avoid switching between multiple document utilities.",
-        "Finish common office-file tasks in a simpler interface.",
-      ];
-    case "Developer Tools":
-      return [
-        `Use ${toolName} for fast technical tasks in the browser.`,
-        "Reduce context switching during debugging or formatting work.",
-        "Get clean output that is easy to copy or download.",
-      ];
-    case "Video Tools":
-      return [
-        `Use ${toolName} for quick browser-based video workflows.`,
-        "Handle common media tasks without opening a full editor.",
-        "Prepare lighter, cleaner video outputs for everyday sharing.",
-      ];
-    case "Text Tools":
-      return [
-        `Use ${toolName} without pasting your text into unknown apps.`,
-        "Results update instantly as you type.",
-        "Copy clean output with one click.",
-      ];
-    case "SEO Tools":
-      return [
-        `Use ${toolName} for fast browser-based SEO tasks.`,
-        "Generate practical markup and optimization assets without extra plugins.",
-        "Copy clean output directly into your website workflow.",
-      ];
-    default:
-      return [
-        `Use ${toolName} for quick browser-based calculations.`,
-        "Adjust inputs and review results instantly.",
-        "Access the calculator from any modern device.",
-      ];
-  }
-}
-
 function buildFaq(tool: ToolMeta): FAQ[] {
   const specific = TOOL_CONTENT[tool.slug]?.faqs ?? [];
   const privacy: FAQ =
@@ -233,13 +185,12 @@ export default function ToolPage({ params }: { params: { slug: string } }) {
 
   const meta = CATEGORY_META[tool.category];
   const categoryIcon = meta?.icon ?? Sparkles;
-  const benefits = getBenefits(tool.name, tool.category);
   const faqs = buildFaq(tool);
   const relatedTools = getRelatedTools(tool.slug, tool.category);
   const CategoryIcon = categoryIcon;
 
   return (
-    <div className="tool-page">
+    <div className="tool-page tool-page--clean">
       <JsonLd
         data={[
           buildToolStructuredData(tool),
@@ -322,95 +273,42 @@ export default function ToolPage({ params }: { params: { slug: string } }) {
           </div>
         </section>
 
-        <section className="tool-page__workspace neu-card animate-fade-up delay-150">
+        <section className="tool-page__workspace tool-page__workspace--clean neu-card animate-fade-up delay-150">
           <div className="tool-page__workspace-body">
             <ToolRenderer slug={tool.slug} />
           </div>
         </section>
 
-        <section className="neu-card mt-6 p-6 md:p-8">
-          <div className="grid gap-6 md:grid-cols-[1.25fr,0.95fr]">
-            <article>
-              <h2 className="text-2xl font-extrabold text-slate-100">
-                About {tool.name}
-              </h2>
-              <p className="mt-3 text-sm leading-7 text-slate-400">
-                {buildToolDescription(tool)}
-              </p>
-              <p className="mt-3 text-sm leading-7 text-slate-400">
-                {meta?.copy}
-              </p>
-            </article>
-
-            <aside>
-              <h2 className="text-2xl font-extrabold text-slate-100">
-                How to use
-              </h2>
-              <ol className="mt-3 space-y-3 text-sm leading-7 text-slate-400">
-                {(meta?.steps ?? []).map((step) => (
-                  <li key={step} className="rounded-2xl bg-slate-700/40 px-4 py-3">
-                    {step}
-                  </li>
-                ))}
-              </ol>
-            </aside>
-          </div>
-        </section>
-
-        <section className="neu-card mt-6 p-6 md:p-8">
-          <h2 className="text-2xl font-extrabold text-slate-100">
-            Why use {tool.name}
-          </h2>
-          <div className="mt-4 grid gap-4 md:grid-cols-3">
-            {benefits.map((benefit) => (
-              <article key={benefit} className="rounded-2xl bg-slate-700/40 px-4 py-4">
-                <p className="text-sm leading-7 text-slate-400">{benefit}</p>
-              </article>
-            ))}
-          </div>
-        </section>
-
-        <section className="neu-card mt-6 p-6 md:p-8">
-          <h2 className="text-2xl font-extrabold text-slate-100">
-            {tool.name} FAQ
-          </h2>
-          <div className="mt-4 space-y-4">
+        {/* Compact FAQ + related tools under the tool. The FAQ must stay visible:
+            Google requires FAQPage structured data to match on-page content. */}
+        <section className="tool-page__extras mt-6 grid gap-6 lg:grid-cols-2">
+          <div className="tm-faq">
+            <h2 className="mb-3 text-lg font-extrabold">{tool.name} FAQ</h2>
             {faqs.map((faq) => (
-              <article key={faq.question} className="rounded-2xl bg-slate-700/40 px-4 py-4">
-                <h3 className="text-base font-bold text-slate-100">{faq.question}</h3>
-                <p className="mt-2 text-sm leading-7 text-slate-400">{faq.answer}</p>
-              </article>
+              <details key={faq.question}>
+                <summary>{faq.question}</summary>
+                <p>{faq.answer}</p>
+              </details>
             ))}
           </div>
-        </section>
 
-        {relatedTools.length ? (
-          <section className="neu-card mt-6 p-6 md:p-8">
-            <h2 className="text-2xl font-extrabold text-slate-100">
-              Related tools
-            </h2>
-            <p className="mt-3 text-sm leading-7 text-slate-400">
-              Tools people often use together with {tool.name}.
-            </p>
-            <div className="mt-5 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {relatedTools.map((relatedTool) => (
-                <Link
-                  key={relatedTool.slug}
-                  href={`/tools/${relatedTool.slug}/`}
-                  className="rounded-2xl bg-slate-700/40 px-4 py-4 transition hover:bg-slate-700/60"
-                >
-                  <h3 className="text-base font-bold text-slate-100">
-                    <span aria-hidden className="mr-2">{relatedTool.icon}</span>
-                    {relatedTool.name}
-                  </h3>
-                  <p className="mt-2 text-sm leading-7 text-slate-400">
-                    {relatedTool.description}
-                  </p>
-                </Link>
-              ))}
+          {relatedTools.length ? (
+            <div>
+              <h2 className="mb-3 text-lg font-extrabold">Related tools</h2>
+              <div className="tm-related-grid">
+                {relatedTools.map((relatedTool) => (
+                  <Link key={relatedTool.slug} href={`/tools/${relatedTool.slug}/`} className="tm-related-card">
+                    <span aria-hidden className="text-xl">{relatedTool.icon}</span>
+                    <span>
+                      <span className="tm-related-card__name block">{relatedTool.name}</span>
+                      <span className="tm-related-card__desc block">{relatedTool.description}</span>
+                    </span>
+                  </Link>
+                ))}
+              </div>
             </div>
-          </section>
-        ) : null}
+          ) : null}
+        </section>
       </div>
     </div>
   );

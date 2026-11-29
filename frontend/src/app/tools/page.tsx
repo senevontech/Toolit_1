@@ -42,15 +42,15 @@ export default function ToolsPage() {
           })),
         })}
       />
-      <section className="px-4 pb-10 pt-14 md:px-8">
+      <section className="tools-directory-hero px-4 pb-10 pt-14 md:px-8">
         <div className="mx-auto max-w-5xl">
-          <span className="inline-block rounded-full border border-orange-500/20 bg-orange-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-orange-300">
+          <span className="tools-directory-hero__kicker inline-block rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-widest">
             Directory
           </span>
-          <h1 className="mt-4 text-5xl font-extrabold tracking-tight text-slate-100">
+          <h1 className="tools-directory-hero__title mt-4 text-5xl font-extrabold tracking-tight">
             All Tools
           </h1>
-          <p className="mt-3 max-w-xl text-base leading-relaxed text-slate-400">
+          <p className="tools-directory-hero__desc mt-3 max-w-xl text-base leading-relaxed">
             Browse every tool for image optimization, PDF workflows, text, developer
             tasks, and calculators all in one place.
           </p>

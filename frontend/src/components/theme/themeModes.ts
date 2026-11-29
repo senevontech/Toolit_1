@@ -8,8 +8,9 @@ export const NIGHT_THEME: Record<string, string> = {
   "--nm-accent-ink": "#f5f5f5",
   "--nm-text": "#f5f5f5",
   "--nm-text-muted": "#7b7b82",
-  "--nm-on-accent": "#ffffff",
-  "--nm-on-accent-muted": "rgba(255, 255, 255, 0.88)",
+  // the night accent is near-white, so text on accent buttons must be dark (was white-on-white)
+  "--nm-on-accent": "#111113",
+  "--nm-on-accent-muted": "rgba(17, 17, 19, 0.78)",
   "--nm-glow": "rgba(255, 255, 255, 0.04)",
   "--nm-glow-soft": "rgba(255, 255, 255, 0.02)",
   "--nm-glow-strong": "rgba(255, 255, 255, 0.08)",
@@ -79,7 +80,7 @@ export const getSavedThemeMode = (): ThemeMode => {
     // Keep default when storage is unavailable.
   }
 
-  return "night";
+  return "day";
 };
 
 export const applyThemeMode = (mode: ThemeMode) => {

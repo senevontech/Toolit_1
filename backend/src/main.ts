@@ -1,9 +1,11 @@
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { NestFactory } from '@nestjs/core';
-import { AppModule } from './app.module';
 import { NextFunction, Request, Response } from 'express';
+import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
+import { AppModule } from './app.module';
+import { HttpExceptionFilter } from './common/http-exception.filter';
+import { logStructured } from './common/structured-logger';
 
 function resolveFrontendDistDir() {
   const candidates = [
@@ -22,10 +24,21 @@ function normalizeOrigin(origin: string) {
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const expressApp = app.getHttpAdapter().getInstance();
+
+  expressApp.disable('x-powered-by');
+  app.useGlobalFilters(new HttpExceptionFilter());
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Cross-Origin-Resource-Policy', 'same-site');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    next();
+  });
 
   // Behind Render / nginx: use X-Forwarded-For so rate limiting sees the real client IP.
   app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS) || 1);
-  app.disable('x-powered-by');
   app.enableShutdownHooks();
 
   const corsOrigins = (
@@ -74,54 +87,47 @@ async function bootstrap() {
       .getHttpAdapter()
       .getInstance()
       .get(/.*/, (req: Request, res: Response, next: NextFunction) => {
-      if (req.method !== 'GET') {
-        return next();
-      }
+        if (req.method !== 'GET') {
+          return next();
+        }
 
-      if (
-        req.path.startsWith('/converter') ||
-        req.path.startsWith('/api')
-      ) {
-        return next();
-      }
+        if (req.path.startsWith('/converter') || req.path.startsWith('/api')) {
+          return next();
+        }
 
-      if (
-        req.path.includes('.')
-      ) {
+        if (req.path.includes('.')) {
+          return res.status(404).end();
+        }
+
+        const normalizedPath = req.path === '/' ? '' : req.path.replace(/^\/+|\/+$/g, '');
+        const routeHtmlPath = normalizedPath
+          ? join(frontendDistDir, ...normalizedPath.split('/'), 'index.html')
+          : join(frontendDistDir, 'index.html');
+
+        if (existsSync(routeHtmlPath)) {
+          res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+          return res.sendFile(routeHtmlPath);
+        }
+
+        const notFoundPage = join(frontendDistDir, '404.html');
+        if (existsSync(notFoundPage)) {
+          res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+          return res.status(404).sendFile(notFoundPage);
+        }
+
         return res.status(404).end();
-      }
-
-      const normalizedPath = req.path === '/' ? '' : req.path.replace(/^\/+|\/+$/g, '');
-      const routeHtmlPath = normalizedPath
-        ? join(frontendDistDir, ...normalizedPath.split('/'), 'index.html')
-        : join(frontendDistDir, 'index.html');
-
-      if (existsSync(routeHtmlPath)) {
-        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-        return res.sendFile(routeHtmlPath);
-      }
-
-      const notFoundPage = join(frontendDistDir, '404.html');
-      if (existsSync(notFoundPage)) {
-        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-        return res.status(404).sendFile(notFoundPage);
-      }
-
-      return res.status(404).end();
-    });
+      });
   }
 
   const port = Number(process.env.PORT) || 5000;
-
   await app.listen(port, '0.0.0.0');
 
-  console.log(`Backend running on http://0.0.0.0:${port}`);
-  console.log(`Allowed CORS origins: ${corsOrigins.join(', ')}`);
-  console.log(
-    frontendDistDir
-      ? `Serving frontend from ${frontendDistDir}`
-      : 'Frontend dist not found; API-only mode enabled',
-  );
+  logStructured('info', 'server_started', {
+    port,
+    bind: '0.0.0.0',
+    allowedCorsOrigins: corsOrigins,
+    frontendDistDir,
+  });
 }
 
 bootstrap();

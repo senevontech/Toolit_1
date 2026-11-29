@@ -3,10 +3,20 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
-// usage: node scripts/clean-next.mjs [folder]   (default: .next)
-const nextDir = path.resolve(scriptDir, "..", process.argv[2] ?? ".next");
+const rootDir = path.resolve(scriptDir, "..");
+const mode = process.argv[2] ?? "all";
 
-if (existsSync(nextDir)) {
-  rmSync(nextDir, { recursive: true, force: true });
-  console.log(`Removed ${nextDir}`);
+const targets =
+  mode === "dev"
+    ? [".next-dev"]
+    : mode === "build"
+      ? [".next"]
+      : [".next", ".next-dev"];
+
+for (const target of targets) {
+  const nextDir = path.resolve(rootDir, target);
+  if (existsSync(nextDir)) {
+    rmSync(nextDir, { recursive: true, force: true });
+    console.log(`Removed ${nextDir}`);
+  }
 }
