@@ -1,87 +1,35 @@
 "use client";
 
 import { useState } from "react";
-import { apiEndpoint } from "@/lib/api";
+import ServerConvertTool, { withSuffix } from "@/components/tools/common/ServerConvertTool";
 
 export default function ProtectPDF() {
-  const [file, setFile] = useState<File | null>(null);
   const [password, setPassword] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-
-  const handleProtect = async () => {
-    if (!file || !password) {
-      alert("Please select file and enter password");
-      return;
-    }
-
-    try {
-      setLoading(true);
-      setError("");
-
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("password", password);
-
-      const res = await fetch(apiEndpoint("/converter/pdf-protect"), {
-        method: "POST",
-        body: formData,
-      });
-
-      if (!res.ok) {
-        const message = await res.text().catch(() => "");
-        throw new Error(message || "Conversion failed");
-      }
-
-      // download file
-      const blob = await res.blob();
-      const url = window.URL.createObjectURL(blob);
-
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "protected.pdf";
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-
-      window.setTimeout(() => window.URL.revokeObjectURL(url), 0);
-
-    } catch (err: any) {
-      console.error(err);
-      setError(err?.message || "Failed to protect PDF");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [confirm, setConfirm] = useState("");
 
   return (
-    <div>
-      <h2 className="text-2xl font-bold mb-4">Protect PDF</h2>
-
-      <input
-        type="file"
-        accept="application/pdf"
-        onChange={(e) => setFile(e.target.files?.[0] || null)}
-        className="mb-4"
-      />
-
-      <input
-        type="password"
-        placeholder="Enter password"
-        value={password}
-        onChange={(e) => setPassword(e.target.value)}
-        className="border p-2 mb-4 block"
-      />
-
-      {error ? <p className="mb-4 text-sm text-red-600">{error}</p> : null}
-
-      <button
-        onClick={handleProtect}
-        disabled={!file || !password || loading}
-        className="bg-orange-500 text-white px-6 py-2 rounded disabled:opacity-50"
-      >
-        {loading ? "Processing..." : "Protect PDF"}
-      </button>
-    </div>
+    <ServerConvertTool
+      title="Protect PDF"
+      description="Add a password to a PDF so only people who know it can open the file."
+      endpoint="/converter/pdf-protect"
+      accept=".pdf,application/pdf"
+      extensions={[".pdf"]}
+      actionLabel="Protect PDF"
+      outputName={withSuffix("protected", "pdf")}
+      fields={{ password }}
+      validate={() => {
+        if (password.length < 4) return "Use a password with at least 4 characters.";
+        if (password !== confirm) return "The two passwords do not match.";
+        return null;
+      }}
+      settings={
+        <>
+          <label className="tm-label" htmlFor="pdf-password">Password</label>
+          <input id="pdf-password" className="input" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Enter a password" />
+          <input className="input" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="Repeat the password" aria-label="Repeat password" />
+        </>
+      }
+      note="Keep the password safe — there is no way to recover it if you forget it."
+    />
   );
 }
