@@ -4,7 +4,9 @@ module.exports = (phase) => ({
   reactStrictMode: true,
   // `next dev` and `next build` use separate folders, so running a build no longer
   // deletes the files of a dev server that is already running (which broke page loads).
-  distDir: phase === PHASE_DEVELOPMENT_SERVER ? ".next-dev" : ".next",
+  // NEXT_DIST_DIR lets a second dev server (e.g. for automated tests) use its own folder —
+  // two dev servers sharing one folder overwrite each other's chunks (ChunkLoadError).
+  distDir: process.env.NEXT_DIST_DIR || (phase === PHASE_DEVELOPMENT_SERVER ? ".next-dev" : ".next"),
   ...(phase === PHASE_DEVELOPMENT_SERVER ? {} : { output: "export" }),
   trailingSlash: true,
   images: {
