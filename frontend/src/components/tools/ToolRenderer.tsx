@@ -18,6 +18,7 @@ import WatermarkImage from "@/components/tools/image/WatermarkImage";
 import MergePDF from "@/components/tools/pdf/MergePDF";
 import SplitPDF from "@/components/tools/pdf/SplitPDF";
 import RotatePDF from "@/components/tools/pdf/RotatePDF";
+import OrganizePDF from "@/components/tools/pdf/OrganizePDF";
 import PDFCompressor from "@/components/tools/pdf/PDFCompressor";
 import AddWatermarkToPDF from "@/components/tools/pdf/AddWatermarkToPDF";
 import RemovePagesFromPDF from "@/components/tools/pdf/RemovePagesFromPDF";
@@ -47,6 +48,7 @@ import QRGenerator from "@/components/tools/dev/QRGenerator";
 import SQLFormatter from "@/components/tools/dev/SQLFormatter";
 import TimestampConverter from "@/components/tools/dev/TimestampConverter";
 import URLParser from "@/components/tools/dev/URLParser";
+import DomainChecker from "@/components/tools/dev/DomainChecker";
 import KeywordDensityChecker from "@/components/tools/seo/KeywordDensityChecker";
 import MetaTagGenerator from "@/components/tools/seo/MetaTagGenerator";
 import OGGenerator from "@/components/tools/seo/OGGenerator";
@@ -131,6 +133,7 @@ const toolComponents: Record<string, ComponentType> = {
   "regex-tester": RegexTester,
   "robots-txt-generator": RobotsTxtGenerator,
   "rotate-pdf": RotatePDF,
+  "organize-pdf": OrganizePDF,
   "salary-in-hand-calculator": SalaryInHandCalculator,
   "sip-calculator": SIPCalculator,
   "sketch-effect-generator": SketchEffectGenerator,
@@ -142,6 +145,7 @@ const toolComponents: Record<string, ComponentType> = {
   "txt-to-pdf": TXTToPDF,
   "unlock-pdf": UnlockPDF,
   "url-parser": URLParser,
+  "domain-checker": DomainChecker,
   "video-compressor": VideoCompressor,
   "video-cutter": VideoCutter,
   "video-to-mp3": VideoToMP3,

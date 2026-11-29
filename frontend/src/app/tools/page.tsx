@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+
 import JsonLd from "@/components/seo/JsonLd";
 import { tools } from "@/lib/tools";
 import {
@@ -6,7 +8,7 @@ import {
   buildMetadata,
 } from "@/lib/seo";
 
-import AllToolsClient from "../home2/AllToolsClient";
+import AllToolsClient from "./AllToolsClient";
 
 export const metadata = buildMetadata({
   title: "All Tools",
@@ -53,7 +55,9 @@ export default function ToolsPage() {
           </p>
         </div>
       </section>
-      <AllToolsClient />
+      <Suspense fallback={null}>
+        <AllToolsClient />
+      </Suspense>
     </>
   );
 }

@@ -340,6 +340,13 @@ export const tools: ToolMeta[] = [
     icon: "⏱️",
   },
   {
+    name: "Domain Availability Checker",
+    slug: "domain-checker",
+    description: "Check whether a domain name is registered or available to buy.",
+    category: "Developer Tools",
+    icon: "🌍",
+  },
+  {
     name: "GST Calculator",
     slug: "gst-calculator",
     description: "Calculate GST easily.",
