@@ -64,8 +64,7 @@ Health check: `GET /api/health`
 1. Create the component in `frontend/src/components/tools/<category>/`.
 2. Register metadata (name, slug, description, category, icon) in `frontend/src/lib/tools.ts`.
 3. Map the slug to the component in `frontend/src/components/tools/ToolRenderer.tsx`.
-4. Optionally add FAQs in `frontend/src/lib/toolContent.ts`.
-
+4. Optionally add FAQs and related tools in `frontend/src/lib/toolContent.ts`.
 5. Run `python scripts/generate-og-images.py` to create its social preview image.
 6. Optional: add a Hindi landing page in `frontend/src/lib/i18n/hi.ts`.
 
