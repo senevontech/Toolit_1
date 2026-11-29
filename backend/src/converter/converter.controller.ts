@@ -11,10 +11,10 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { Throttle } from '@nestjs/throttler';
 import { Response } from 'express';
 import * as fs from 'fs';
-import { documentUpload, videoUpload } from '../config/multer.config';
-import { ConverterService, removeFile } from './converter.service';
+import { audioOrVideoUpload, audioUpload, documentUpload, videoUpload } from '../config/multer.config';
+import { audioOutputExt, ConverterService, removeFile } from './converter.service';
 
-const MIME = {
+const MIME: Record<string, string> = {
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
@@ -22,6 +22,15 @@ const MIME = {
   html: 'text/html; charset=utf-8',
   mp3: 'audio/mpeg',
   mp4: 'video/mp4',
+  gif: 'image/gif',
+  wav: 'audio/wav',
+  m4a: 'audio/mp4',
+  ogg: 'audio/ogg',
+  flac: 'audio/flac',
+  webm: 'video/webm',
+  mkv: 'video/x-matroska',
+  avi: 'video/x-msvideo',
+  mov: 'video/quicktime',
 };
 
 /** Heavy conversions: 10 per minute per IP (global default is more generous). */
@@ -172,5 +181,53 @@ export class ConverterController {
   ) {
     const out = await this.converter.cutVideo(requireFile(file).path, startTime, endTime);
     sendAndCleanup(res, out, MIME.mp4, 'clip.mp4');
+  }
+
+  @Post('video-gif')
+  @UseInterceptors(FileInterceptor('file', videoUpload))
+  async videoGif(
+    @UploadedFile() file: Express.Multer.File,
+    @Body('startTime') startTime: string,
+    @Body('duration') duration: string,
+    @Body('width') width: string,
+    @Body('fps') fps: string,
+    @Res() res: Response,
+  ) {
+    const out = await this.converter.videoToGif(requireFile(file).path, startTime, duration, width, fps);
+    sendAndCleanup(res, out, MIME.gif, 'animation.gif');
+  }
+
+  @Post('video-mute')
+  @UseInterceptors(FileInterceptor('file', videoUpload))
+  async videoMute(@UploadedFile() file: Express.Multer.File, @Res() res: Response) {
+    const out = await this.converter.muteVideo(requireFile(file).path);
+    const ext = out.slice(out.lastIndexOf('.') + 1);
+    sendAndCleanup(res, out, MIME[ext] ?? MIME.mp4, `muted.${ext}`);
+  }
+
+  @Post('audio-convert')
+  @UseInterceptors(FileInterceptor('file', audioOrVideoUpload))
+  async audioConvert(
+    @UploadedFile() file: Express.Multer.File,
+    @Body('format') format: string,
+    @Res() res: Response,
+  ) {
+    const out = await this.converter.convertAudio(requireFile(file).path, format);
+    const ext = audioOutputExt(format);
+    sendAndCleanup(res, out, MIME[ext], `converted.${ext}`);
+  }
+
+  @Post('audio-cut')
+  @UseInterceptors(FileInterceptor('file', audioUpload))
+  async audioCut(
+    @UploadedFile() file: Express.Multer.File,
+    @Body('startTime') startTime: string,
+    @Body('endTime') endTime: string,
+    @Body('format') format: string,
+    @Res() res: Response,
+  ) {
+    const out = await this.converter.cutAudio(requireFile(file).path, startTime, endTime, format);
+    const ext = audioOutputExt(format);
+    sendAndCleanup(res, out, MIME[ext], `clip.${ext}`);
   }
 }

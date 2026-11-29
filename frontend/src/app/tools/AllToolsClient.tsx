@@ -11,6 +11,7 @@ import {
   Code2,
   Calculator,
   Video,
+  Type,
   ArrowRight,
   type LucideIcon,
 } from "lucide-react";
@@ -28,6 +29,7 @@ type CategoryKey =
   | "Video Tools"
   | "Developer Tools"
   | "SEO Tools"
+  | "Text Tools"
   | "Calculators";
 
 const CATEGORY_META: Record<
@@ -37,9 +39,10 @@ const CATEGORY_META: Record<
   "Image Tools": { icon: ImageIcon, label: "Image", desc: "Compress, resize & convert images", color: "#5b8dee" },
   "Document Tools": { icon: FileText, label: "Document", desc: "PDF, Word & Excel conversions", color: "#e07a5f" },
   "Video Tools": { icon: Video, label: "Video", desc: "Convert, trim & optimize video files", color: "#f97316" },
-  "Developer Tools": { icon: Code2, label: "Developer", desc: "JSON, QR codes & Base64 utilities", color: "#3db36b" },
+  "Developer Tools": { icon: Code2, label: "Developer", desc: "JSON, hashes, passwords, diff & more", color: "#3db36b" },
   "SEO Tools": { icon: Search, label: "SEO", desc: "Meta tags, sitemap & content SEO helpers", color: "#6ab7ff" },
-  Calculators: { icon: Calculator, label: "Calculator", desc: "GST, EMI, SIP & more", color: "#9b72e8" },
+  "Text Tools": { icon: Type, label: "Text", desc: "Word count, case conversion & speech", color: "#eab308" },
+  Calculators: { icon: Calculator, label: "Calculator", desc: "GST, EMI, SIP, BMI & more", color: "#9b72e8" },
 };
 
 export default function AllToolsClient() {

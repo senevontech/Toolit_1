@@ -31,6 +31,19 @@ type PythonMode =
   | 'word_html';
 
 const VIDEO_EXTS = ['.mp4', '.mov', '.m4v', '.webm', '.mkv', '.avi'];
+const AUDIO_EXTS = ['.mp3', '.wav', '.ogg', '.opus', '.flac', '.m4a', '.aac'];
+
+const AUDIO_FORMATS: Record<string, { ext: string; args: string[] }> = {
+  mp3: { ext: 'mp3', args: ['-vn', '-acodec', 'libmp3lame', '-b:a', '192k'] },
+  wav: { ext: 'wav', args: ['-vn', '-acodec', 'pcm_s16le'] },
+  m4a: { ext: 'm4a', args: ['-vn', '-acodec', 'aac', '-b:a', '192k'] },
+  ogg: { ext: 'ogg', args: ['-vn', '-acodec', 'libvorbis', '-q:a', '5'] },
+  flac: { ext: 'flac', args: ['-vn', '-acodec', 'flac'] },
+};
+
+export function audioOutputExt(format: string) {
+  return AUDIO_FORMATS[format]?.ext ?? 'mp3';
+}
 
 const DOCUMENT_TIMEOUT_MS = Number(process.env.DOCUMENT_TIMEOUT_MS) || 120_000;
 const VIDEO_TIMEOUT_MS = Number(process.env.VIDEO_TIMEOUT_MS) || 300_000;
@@ -167,6 +180,44 @@ export class ConverterService {
     ]);
   }
 
+  videoToGif(input: string, startTime = '0', duration = '5', width = '480', fps = '12') {
+    this.validate(input, VIDEO_EXTS, 'Please upload a video file.');
+    const start = this.isValidTime(startTime) ? startTime : '0';
+    const dur = Math.min(30, Math.max(0.5, Number(duration) || 5));
+    const w = [240, 320, 480, 640, 800].includes(Number(width)) ? Number(width) : 480;
+    const f = Math.min(24, Math.max(5, Number(fps) || 12));
+    // palettegen + paletteuse in one graph gives far better colours than the default GIF palette
+    return this.ffmpeg(
+      input,
+      'gif',
+      ['-vf', `fps=${f},scale=${w}:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5`, '-loop', '0'],
+      ['-ss', start, '-t', String(dur)],
+    );
+  }
+
+  muteVideo(input: string) {
+    this.validate(input, VIDEO_EXTS, 'Please upload a video file.');
+    const ext = extname(input).toLowerCase().slice(1);
+    const outExt = ['mkv', 'webm', 'avi', 'mov'].includes(ext) ? ext : 'mp4';
+    // stream copy: no re-encode, so it is fast and lossless
+    return this.ffmpeg(input, outExt, ['-c:v', 'copy', '-an']);
+  }
+
+  convertAudio(input: string, format: string) {
+    this.validate(input, [...AUDIO_EXTS, ...VIDEO_EXTS], 'Please upload an audio or video file.');
+    const target = AUDIO_FORMATS[format] ?? AUDIO_FORMATS.mp3;
+    return this.ffmpeg(input, target.ext, target.args);
+  }
+
+  cutAudio(input: string, startTime: string, endTime: string, format: string) {
+    this.validate(input, AUDIO_EXTS, 'Please upload an audio file.');
+    if (!this.isValidTime(startTime) || !this.isValidTime(endTime)) {
+      this.reject(input, 'Start and end time are required (seconds or hh:mm:ss).');
+    }
+    const target = AUDIO_FORMATS[format] ?? AUDIO_FORMATS.mp3;
+    return this.ffmpeg(input, target.ext, ['-ss', startTime, '-to', endTime, ...target.args]);
+  }
+
   // ---------------------------------------------------------------- helpers
 
   private python(mode: PythonMode, input: string, exts: string[], message: string, password?: string) {
@@ -180,13 +231,14 @@ export class ConverterService {
     return this.execute(input, output, PYTHON_BIN, args, DOCUMENT_TIMEOUT_MS, `Conversion (${mode})`, password);
   }
 
-  private ffmpeg(input: string, outputExt: string, args: string[]) {
+  /** `inputArgs` go before -i (e.g. fast seeking with -ss / -t). */
+  private ffmpeg(input: string, outputExt: string, args: string[], inputArgs: string[] = []) {
     const output = tempOutputPath(outputExt);
     return this.execute(
       input,
       output,
       FFMPEG_BIN,
-      ['-y', '-hide_banner', '-loglevel', 'error', '-i', input, ...args, output],
+      ['-y', '-hide_banner', '-loglevel', 'error', ...inputArgs, '-i', input, ...args, output],
       VIDEO_TIMEOUT_MS,
       'Video processing',
     );

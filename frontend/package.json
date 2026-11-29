@@ -6,7 +6,8 @@
     "build": "node scripts/clean-next.mjs && next build && node scripts/copy-export-to-dist.mjs",
     "clean": "node scripts/clean-next.mjs",
     "start": "next start",
-    "typecheck": "tsc --noEmit && node scripts/check-tools.mjs"
+    "typecheck": "tsc --noEmit && node scripts/check-tools.mjs",
+    "test": "node scripts/test-tool-logic.cjs"
   },
   "dependencies": {
     "browser-image-compression": "^2.0.2",

@@ -5,7 +5,7 @@ import * as fs from 'fs';
  * Kept dependency-free: the `file-type` package is ESM-only and the backend is CommonJS.
  */
 
-export type FileKind = 'pdf' | 'ooxml' | 'ole' | 'text' | 'video';
+export type FileKind = 'pdf' | 'ooxml' | 'ole' | 'text' | 'video' | 'audio';
 
 const EXTENSION_KINDS: Record<string, FileKind[]> = {
   '.pdf': ['pdf'],
@@ -22,6 +22,13 @@ const EXTENSION_KINDS: Record<string, FileKind[]> = {
   '.webm': ['video'],
   '.mkv': ['video'],
   '.avi': ['video'],
+  '.mp3': ['audio'],
+  '.wav': ['audio'],
+  '.ogg': ['audio'],
+  '.opus': ['audio'],
+  '.flac': ['audio'],
+  '.m4a': ['video', 'audio'], // MP4 container
+  '.aac': ['audio'],
 };
 
 function readHead(filePath: string, length = 64): Buffer {
@@ -45,6 +52,12 @@ function detect(head: Buffer): FileKind | null {
   if (['ftyp', 'moov', 'mdat', 'wide', 'free', 'skip'].includes(atom)) return 'video';
   // Matroska / WebM (EBML)
   if (head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3) return 'video';
+  // Audio
+  if (head.subarray(0, 3).toString('latin1') === 'ID3') return 'audio';
+  if (head[0] === 0xff && (head[1] & 0xe0) === 0xe0) return 'audio'; // MPEG / ADTS frame sync
+  if (head.subarray(0, 4).toString('latin1') === 'RIFF' && head.subarray(8, 12).toString('latin1') === 'WAVE') return 'audio';
+  if (head.subarray(0, 4).toString('latin1') === 'OggS') return 'audio';
+  if (head.subarray(0, 4).toString('latin1') === 'fLaC') return 'audio';
   // AVI: RIFF....AVI
   if (head.subarray(0, 4).toString('latin1') === 'RIFF' && head.subarray(8, 11).toString('latin1') === 'AVI') return 'video';
   // Text: no NUL bytes in the head

@@ -10,6 +10,7 @@ import {
   Image as ImageIcon,
   Search,
   Video,
+  Type,
   Sparkles,
   type LucideIcon,
 } from "lucide-react";
@@ -88,6 +89,17 @@ const CATEGORY_META: Record<
       "Copy the generated output directly into your site or CMS.",
     ],
   },
+  "Text Tools": {
+    icon: Type,
+    accent: "#ff875c",
+    copy:
+      "This text utility helps you count, clean up, convert and listen to text instantly in your browser, without pasting it into any third-party service.",
+    steps: [
+      "Type or paste your text into the input box.",
+      "Choose the conversion or option you need.",
+      "Copy or download the result.",
+    ],
+  },
   Calculators: {
     icon: Calculator,
     accent: "#ff875c",
@@ -152,6 +164,12 @@ function getBenefits(toolName: string, category: string) {
         `Use ${toolName} for quick browser-based video workflows.`,
         "Handle common media tasks without opening a full editor.",
         "Prepare lighter, cleaner video outputs for everyday sharing.",
+      ];
+    case "Text Tools":
+      return [
+        `Use ${toolName} without pasting your text into unknown apps.`,
+        "Results update instantly as you type.",
+        "Copy clean output with one click.",
       ];
     case "SEO Tools":
       return [

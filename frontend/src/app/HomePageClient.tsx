@@ -27,6 +27,7 @@ type CategoryKey =
   | "Video Tools"
   | "Developer Tools"
   | "SEO Tools"
+  | "Text Tools"
   | "Calculators";
 
 const CATEGORY_LABEL: Record<CategoryKey, string> = {
@@ -35,6 +36,7 @@ const CATEGORY_LABEL: Record<CategoryKey, string> = {
   "Video Tools": "Video tool",
   "Developer Tools": "Developer tool",
   "SEO Tools": "SEO tool",
+  "Text Tools": "Text tool",
   Calculators: "Calculator tool",
 };
 

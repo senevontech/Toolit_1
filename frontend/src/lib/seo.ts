@@ -33,6 +33,7 @@ const categoryKeywords: Record<string, string[]> = {
   "Video Tools": ["video to mp3", "video cutter", "video compressor"],
   "Developer Tools": ["json formatter", "base64 encoder", "qr code generator"],
   "SEO Tools": ["meta tag generator", "sitemap generator", "robots txt generator"],
+  "Text Tools": ["word counter", "case converter", "text to speech"],
   Calculators: ["emi calculator", "gst calculator", "sip calculator"],
 };
 
@@ -133,6 +134,8 @@ export function buildToolDescription(tool: ToolMeta) {
       return `${tool.description} ${tool.name} gives you a more practical way to handle everyday video tasks online, whether you need conversion, trimming, compression, or quick media extraction.`;
     case "Developer Tools":
       return `${tool.description} ${tool.name} supports quick browser-based developer workflows with clean output, simple controls, and a faster path from input to result.`;
+    case "Text Tools":
+      return `${tool.description} ${tool.name} works instantly in your browser, so your text is never uploaded or stored.`;
     case "SEO Tools":
       return `${tool.description} ${tool.name} helps you create practical SEO assets and optimization markup in a simple browser workflow that is easier to review, copy, and publish.`;
     case "Calculators":
