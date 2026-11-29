@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import ToolFrame, { Field } from "@/components/tools/common/ToolFrame";
 
 // Google truncates by pixel width (~580px title, ~920px description on desktop). Approximate with a canvas.
@@ -35,13 +35,17 @@ export default function SERPPreview() {
     "Merge, compress, convert and edit PDFs, images and videos for free. No sign-up, no watermark — most tools run right in your browser."
   );
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
+  // pixel widths need a canvas, which only exists in the browser; measuring during the
+  // server render gave different numbers and caused a hydration error
+  const [measured, setMeasured] = useState(false);
+  useEffect(() => setMeasured(true), []);
 
   const titleMax = device === "desktop" ? 580 : 500;
   const descMax = device === "desktop" ? 920 : 680;
-  const t = truncate(title, titleMax, TITLE_FONT);
-  const d = truncate(description, descMax, DESC_FONT);
-  const titlePx = Math.round(textWidth(title, TITLE_FONT));
-  const descPx = Math.round(textWidth(description, DESC_FONT));
+  const t = measured ? truncate(title, titleMax, TITLE_FONT) : { text: title, cut: false };
+  const d = measured ? truncate(description, descMax, DESC_FONT) : { text: description, cut: false };
+  const titlePx = measured ? Math.round(textWidth(title, TITLE_FONT)) : 0;
+  const descPx = measured ? Math.round(textWidth(description, DESC_FONT)) : 0;
 
   let crumbs = url;
   try {
@@ -79,7 +83,7 @@ export default function SERPPreview() {
         <div style={{ fontSize: 20, color: "#1a0dab", lineHeight: "26px", marginTop: 4 }}>{t.text || "Page title"}</div>
         <div style={{ fontSize: 14, color: "#4d5156", lineHeight: "22px", marginTop: 4 }}>{d.text || "Meta description"}</div>
       </div>
-      {t.cut || d.cut ? <p className="tm-error">{t.cut ? "Title" : "Description"}{t.cut && d.cut ? " and description are" : " is"} likely to be cut off.</p> : <p className="tm-success">Both fit without truncation.</p>}
+      {!measured ? null : t.cut || d.cut ? <p className="tm-error">{t.cut ? "Title" : "Description"}{t.cut && d.cut ? " and description are" : " is"} likely to be cut off.</p> : <p className="tm-success">Both fit without truncation.</p>}
     </ToolFrame>
   );
 }
