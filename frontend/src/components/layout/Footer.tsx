@@ -6,6 +6,7 @@ const primaryLinks = [
   { label: "Features", href: "/#features" },
   { label: "About", href: "/#about" },
   { label: "All Tools", href: "/tools/" },
+  { label: "हिंदी टूल्स", href: "/hi/" },
   { label: "Privacy", href: "/privacy-policy/" },
 ];
 

@@ -12,12 +12,16 @@ import {
   Video,
   Type,
   Sparkles,
+  ShieldCheck,
+  Server,
   type LucideIcon,
 } from "lucide-react";
 
 import JsonLd from "@/components/seo/JsonLd";
+import ToolPageActions from "@/components/tools/common/ToolPageActions";
 import ToolRenderer from "@/components/tools/ToolRenderer";
-import { getToolBySlug, tools } from "@/lib/tools";
+import { getToolBySlug, tools, type ToolMeta } from "@/lib/tools";
+import { TOOL_CONTENT, type FAQ } from "@/lib/toolContent";
 import {
   buildBreadcrumbStructuredData,
   buildToolDescription,
@@ -186,27 +190,41 @@ function getBenefits(toolName: string, category: string) {
   }
 }
 
-function buildFaq(toolName: string) {
-  return [
+function buildFaq(tool: ToolMeta): FAQ[] {
+  const specific = TOOL_CONTENT[tool.slug]?.faqs ?? [];
+  const privacy: FAQ =
+    tool.processing === "server"
+      ? {
+          question: `Are my files safe with ${tool.name}?`,
+          answer: `${tool.name} uploads your file over an encrypted connection to our server, converts it and deletes both the upload and the result immediately after the download. Files are never stored or shared.`,
+        }
+      : {
+          question: `Are my files uploaded when I use ${tool.name}?`,
+          answer: `No. ${tool.name} runs entirely in your browser, so your files and data never leave your device.`,
+        };
+  const generic: FAQ[] = [
     {
-      question: `Is ${toolName} free to use?`,
-      answer: `${toolName} is available as a free browser-based tool on Toolmitra.`,
+      question: `Is ${tool.name} free to use?`,
+      answer: `Yes. ${tool.name} is completely free on Toolmitra, with no sign-up and no watermark.`,
     },
     {
-      question: `Do I need to install software for ${toolName}?`,
-      answer: `No installation is required. You can use ${toolName} directly in your browser.`,
-    },
-    {
-      question: `Can I use ${toolName} on mobile?`,
-      answer: `${toolName} works in a responsive web interface, so it can be used on desktop and mobile browsers.`,
+      question: `Can I use ${tool.name} on mobile?`,
+      answer: `Yes. ${tool.name} works in any modern browser on Android, iPhone, Windows and Mac.`,
     },
   ];
+  // don't repeat the privacy question if the hand-written FAQs already answer it
+  const coversPrivacy = specific.some((faq) => /upload|stored|saved|safe/i.test(faq.question));
+  return [...specific, ...(coversPrivacy ? [] : [privacy]), ...generic];
 }
 
 function getRelatedTools(currentSlug: string, category: string) {
-  return tools
-    .filter((tool) => tool.category === category && tool.slug !== currentSlug)
-    .slice(0, 4);
+  const picked = (TOOL_CONTENT[currentSlug]?.related ?? [])
+    .map((slug) => tools.find((tool) => tool.slug === slug))
+    .filter((tool): tool is ToolMeta => Boolean(tool));
+  const sameCategory = tools.filter(
+    (tool) => tool.category === category && tool.slug !== currentSlug && !picked.includes(tool)
+  );
+  return [...picked, ...sameCategory].slice(0, 6);
 }
 
 export default function ToolPage({ params }: { params: { slug: string } }) {
@@ -216,7 +234,7 @@ export default function ToolPage({ params }: { params: { slug: string } }) {
   const meta = CATEGORY_META[tool.category];
   const categoryIcon = meta?.icon ?? Sparkles;
   const benefits = getBenefits(tool.name, tool.category);
-  const faqs = buildFaq(tool.name);
+  const faqs = buildFaq(tool);
   const relatedTools = getRelatedTools(tool.slug, tool.category);
   const CategoryIcon = categoryIcon;
 
@@ -286,6 +304,20 @@ export default function ToolPage({ params }: { params: { slug: string } }) {
 
             <div className="tool-page__meta-row">
               <span className="tool-page__meta-pill">{tool.category}</span>
+              <span className="tool-page__meta-pill inline-flex items-center gap-1">
+                {tool.processing === "server" ? (
+                  <>
+                    <Server size={12} /> Secure server · auto-deleted
+                  </>
+                ) : (
+                  <>
+                    <ShieldCheck size={12} /> Runs in your browser
+                  </>
+                )}
+              </span>
+            </div>
+            <div style={{ marginTop: "0.75rem" }}>
+              <ToolPageActions slug={tool.slug} name={tool.name} />
             </div>
           </div>
         </section>
@@ -355,20 +387,20 @@ export default function ToolPage({ params }: { params: { slug: string } }) {
         {relatedTools.length ? (
           <section className="neu-card mt-6 p-6 md:p-8">
             <h2 className="text-2xl font-extrabold text-slate-100">
-              Related {tool.category}
+              Related tools
             </h2>
             <p className="mt-3 text-sm leading-7 text-slate-400">
-              Explore more tools in the same category to keep related workflows
-              connected across the site.
+              Tools people often use together with {tool.name}.
             </p>
-            <div className="mt-5 grid gap-4 md:grid-cols-2">
+            <div className="mt-5 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
               {relatedTools.map((relatedTool) => (
                 <Link
                   key={relatedTool.slug}
-                  href={`/tools/${relatedTool.slug}`}
+                  href={`/tools/${relatedTool.slug}/`}
                   className="rounded-2xl bg-slate-700/40 px-4 py-4 transition hover:bg-slate-700/60"
                 >
                   <h3 className="text-base font-bold text-slate-100">
+                    <span aria-hidden className="mr-2">{relatedTool.icon}</span>
                     {relatedTool.name}
                   </h3>
                   <p className="mt-2 text-sm leading-7 text-slate-400">

@@ -18,6 +18,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { tools } from "@/lib/tools";
+import MyToolsStrip from "@/components/tools/common/MyToolsStrip";
+import SmartFileDrop from "@/components/tools/common/SmartFileDrop";
 import { getSavedThemeMode, type ThemeMode } from "@/components/theme/themeModes";
 import "./home2.css";
 
@@ -573,6 +575,11 @@ export default function Home() {
                   <Search size={18} />
                 </button>
               </div>
+            </div>
+
+            <div style={{ marginTop: "1rem", maxWidth: "36rem" }}>
+              <SmartFileDrop />
+              <MyToolsStrip className="mt-4" />
             </div>
 
             <div className="nm-hero-actions">

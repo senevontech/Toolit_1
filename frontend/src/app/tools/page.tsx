@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 
 import JsonLd from "@/components/seo/JsonLd";
+import MyToolsStrip from "@/components/tools/common/MyToolsStrip";
 import { tools } from "@/lib/tools";
 import {
   absoluteUrl,
@@ -50,9 +51,10 @@ export default function ToolsPage() {
             All Tools
           </h1>
           <p className="mt-3 max-w-xl text-base leading-relaxed text-slate-400">
-            Browse every tool for image optimization, PDF workflows, developer
+            Browse every tool for image optimization, PDF workflows, text, developer
             tasks, and calculators all in one place.
           </p>
+          <MyToolsStrip className="mt-6" />
         </div>
       </section>
       <Suspense fallback={null}>

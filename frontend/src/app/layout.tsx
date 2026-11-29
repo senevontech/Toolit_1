@@ -1,6 +1,6 @@
 import "./globals.css";
 import "./tools-common.css";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { Outfit } from "next/font/google";
@@ -8,6 +8,7 @@ import { Zap, Home } from "lucide-react";
 
 import Footer from "@/components/layout/Footer";
 import LoadingCurtain from "@/components/layout/LoadingCurtain";
+import SiteScripts from "@/components/layout/SiteScripts";
 import ThemeBoot from "@/components/theme/ThemeBoot";
 import ThemeModeToggle from "@/components/theme/ThemeModeToggle";
 import { categories } from "@/lib/tools";
@@ -64,8 +65,17 @@ export const metadata: Metadata = {
   icons: {
     icon: [{ url: "/favicon.png", type: "image/png" }],
     shortcut: "/favicon.png",
-    apple: "/favicon.png",
+    apple: "/icons/icon-192.png",
   },
+  appleWebApp: {
+    capable: true,
+    title: siteName,
+    statusBarStyle: "black-translucent",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#020202",
 };
 
 export default function RootLayout({
@@ -158,6 +168,7 @@ export default function RootLayout({
         <LoadingCurtain />
         <main className="flex-1 w-full">{children}</main>
         <Footer />
+        <SiteScripts />
       </body>
     </html>
   );

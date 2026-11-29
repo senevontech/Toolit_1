@@ -11,9 +11,18 @@ const rendered = new Set(
 const missing = [...listed].filter((slug) => !rendered.has(slug));
 const orphan = [...rendered].filter((slug) => !listed.has(slug));
 
-if (missing.length || orphan.length) {
+// every slug referenced in toolContent.ts (keys and related lists) must exist
+const content = readFileSync("src/lib/toolContent.ts", "utf8");
+const referenced = new Set([
+  ...[...content.matchAll(/^  "([a-z0-9-]+)": \{/gm)].map((m) => m[1]),
+  ...[...content.matchAll(/related: \[([^\]]*)\]/g)].flatMap((m) => [...m[1].matchAll(/"([a-z0-9-]+)"/g)].map((x) => x[1])),
+]);
+const unknown = [...referenced].filter((slug) => !listed.has(slug));
+
+if (missing.length || orphan.length || unknown.length) {
   if (missing.length) console.error("Listed but no component:", missing.join(", "));
   if (orphan.length) console.error("Component but not listed:", orphan.join(", "));
+  if (unknown.length) console.error("Unknown slugs in toolContent.ts:", unknown.join(", "));
   process.exit(1);
 }
 console.log(`Tool registry OK (${listed.size} tools)`);
