@@ -67,6 +67,8 @@ export const metadata: Metadata = {
     shortcut: "/favicon.png",
     apple: "/icons/icon-192.png",
   },
+  // modern replacement for the deprecated apple-mobile-web-app-capable tag
+  other: { "mobile-web-app-capable": "yes" },
   appleWebApp: {
     capable: true,
     title: siteName,
@@ -112,8 +114,8 @@ export default function RootLayout({
               <Image
                 src="/logo/logo-white.png"
                 alt="Toolmitra"
-                width={120}
-                height={40}
+                width={1031}
+                height={222}
                 priority
                 style={{
                   objectFit: "contain",

@@ -2,6 +2,7 @@
 # Node Modules
 # =========================
 node_modules/
+.next-dev/
 */node_modules/
 
 # =========================
