@@ -234,6 +234,14 @@ def office_convert(input_path, output_path, target_format):
         shutil.copyfile(expected_path, output_path)
 
 
+def read_password():
+    """Password comes via stdin (--password-stdin) so it never shows in the process list."""
+    if "--password-stdin" in sys.argv[4:]:
+        return sys.stdin.read()
+    # legacy: positional argument
+    return sys.argv[4] if len(sys.argv) >= 5 else ""
+
+
 # ---------------- MAIN ----------------
 def main():
     if len(sys.argv) < 4:
@@ -258,19 +266,15 @@ def main():
         elif mode == "pptx":
             pdf_to_pptx(input_path, output_path)
 
-        elif mode == "protect":
-            if len(sys.argv) != 5:
+        elif mode in ("protect", "unlock"):
+            password = read_password()
+            if not password:
                 print("Password required", file=sys.stderr)
                 sys.exit(1)
-            password = sys.argv[4]
-            pdf_protect(input_path, output_path, password)
-
-        elif mode == "unlock":
-            if len(sys.argv) != 5:
-                print("Password required", file=sys.stderr)
-                sys.exit(1)
-            password = sys.argv[4]
-            pdf_unlock(input_path, output_path, password)
+            if mode == "protect":
+                pdf_protect(input_path, output_path, password)
+            else:
+                pdf_unlock(input_path, output_path, password)
 
         elif mode == "excel_pdf":
             office_convert(input_path, output_path, "pdf")

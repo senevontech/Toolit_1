@@ -1,263 +1,176 @@
 import {
-  Controller,
-  Post,
-  UploadedFile,
-  UseInterceptors,
-  Res,
   BadRequestException,
   Body,
+  Controller,
+  Post,
+  Res,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
-
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ConverterService } from './converter.service';
-import { multerConfig } from '../config/multer.config';
+import { Throttle } from '@nestjs/throttler';
 import { Response } from 'express';
+import * as fs from 'fs';
+import { documentUpload, videoUpload } from '../config/multer.config';
+import { ConverterService, removeFile } from './converter.service';
+
+const MIME = {
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  pdf: 'application/pdf',
+  html: 'text/html; charset=utf-8',
+  mp3: 'audio/mpeg',
+  mp4: 'video/mp4',
+};
+
+/** Heavy conversions: 10 per minute per IP (global default is more generous). */
+const HEAVY = { default: { limit: 10, ttl: 60_000 } };
+
+function requireFile(file?: Express.Multer.File): Express.Multer.File {
+  if (!file) throw new BadRequestException('File not uploaded');
+  return file;
+}
+
+/** Streams the output file to the client and deletes it afterwards. */
+function sendAndCleanup(res: Response, filePath: string, contentType: string, downloadName: string) {
+  const stat = fs.statSync(filePath);
+  res.set({
+    'Content-Type': contentType,
+    'Content-Length': String(stat.size),
+    'Content-Disposition': `attachment; filename="${downloadName}"`,
+    'Cache-Control': 'no-store',
+  });
+  const stream = fs.createReadStream(filePath);
+  const cleanup = () => removeFile(filePath);
+  stream.on('error', () => {
+    cleanup();
+    if (!res.headersSent) res.status(500).end();
+    else res.destroy();
+  });
+  res.on('close', cleanup);
+  stream.pipe(res);
+}
 
 @Controller('converter')
+@Throttle(HEAVY)
 export class ConverterController {
-  constructor(private readonly converterService: ConverterService) {}
+  constructor(private readonly converter: ConverterService) {}
 
   @Post('pdf-word')
-  @UseInterceptors(FileInterceptor('file', multerConfig))
-  async pdfToWord(
-    @UploadedFile() file: Express.Multer.File,
-    @Res() res: Response,
-  ) {
-    if (!file) throw new BadRequestException('File not uploaded');
-
-    const result = await this.converterService.pdfToWord(file.path);
-
-    res.set({
-      'Content-Type':
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      'Content-Disposition': 'attachment; filename=converted.docx',
-    });
-
-    res.send(result);
+  @UseInterceptors(FileInterceptor('file', documentUpload))
+  async pdfToWord(@UploadedFile() file: Express.Multer.File, @Res() res: Response) {
+    const out = await this.converter.pdfToWord(requireFile(file).path);
+    sendAndCleanup(res, out, MIME.docx, 'converted.docx');
   }
 
   @Post('pdf-excel')
-  @UseInterceptors(FileInterceptor('file', multerConfig))
-  async pdfToExcel(
-    @UploadedFile() file: Express.Multer.File,
-    @Res() res: Response,
-  ) {
-    if (!file) throw new BadRequestException('File not uploaded');
-
-    const result = await this.converterService.pdfToExcel(file.path);
-
-    res.set({
-      'Content-Type':
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'Content-Disposition': 'attachment; filename=converted.xlsx',
-    });
-
-    res.send(result);
+  @UseInterceptors(FileInterceptor('file', documentUpload))
+  async pdfToExcel(@UploadedFile() file: Express.Multer.File, @Res() res: Response) {
+    const out = await this.converter.pdfToExcel(requireFile(file).path);
+    sendAndCleanup(res, out, MIME.xlsx, 'converted.xlsx');
   }
 
   @Post('excel-pdf')
-  @UseInterceptors(FileInterceptor('file', multerConfig))
-  async excelToPdf(
-    @UploadedFile() file: Express.Multer.File,
-    @Res() res: Response,
-  ) {
-    if (!file) throw new BadRequestException('File not uploaded');
-
-    const result = await this.converterService.excelToPdf(file.path);
-
-    res.set({
-      'Content-Type': 'application/pdf',
-      'Content-Disposition': 'attachment; filename=converted.pdf',
-    });
-
-    res.send(result);
+  @UseInterceptors(FileInterceptor('file', documentUpload))
+  async excelToPdf(@UploadedFile() file: Express.Multer.File, @Res() res: Response) {
+    const out = await this.converter.excelToPdf(requireFile(file).path);
+    sendAndCleanup(res, out, MIME.pdf, 'converted.pdf');
   }
 
   @Post('pdf-ppt')
-  @UseInterceptors(FileInterceptor('file', multerConfig))
-  async pdfToPpt(
-    @UploadedFile() file: Express.Multer.File,
-    @Res() res: Response,
-  ) {
-    if (!file) throw new BadRequestException('File not uploaded');
-
-    const result = await this.converterService.pdfToPpt(file.path);
-
-    res.set({
-      'Content-Type':
-        'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-      'Content-Disposition': 'attachment; filename=converted.pptx',
-    });
-
-    res.send(result);
+  @UseInterceptors(FileInterceptor('file', documentUpload))
+  async pdfToPpt(@UploadedFile() file: Express.Multer.File, @Res() res: Response) {
+    const out = await this.converter.pdfToPpt(requireFile(file).path);
+    sendAndCleanup(res, out, MIME.pptx, 'converted.pptx');
   }
 
   @Post('ppt-pdf')
-  @UseInterceptors(FileInterceptor('file', multerConfig))
-  async pptToPdf(
-    @UploadedFile() file: Express.Multer.File,
-    @Res() res: Response,
-  ) {
-    if (!file) throw new BadRequestException('File not uploaded');
-
-    const result = await this.converterService.pptToPdf(file.path);
-
-    res.set({
-      'Content-Type': 'application/pdf',
-      'Content-Disposition': 'attachment; filename=converted.pdf',
-    });
-
-    res.send(result);
+  @UseInterceptors(FileInterceptor('file', documentUpload))
+  async pptToPdf(@UploadedFile() file: Express.Multer.File, @Res() res: Response) {
+    const out = await this.converter.pptToPdf(requireFile(file).path);
+    sendAndCleanup(res, out, MIME.pdf, 'converted.pdf');
   }
 
   @Post('word-pdf')
-  @UseInterceptors(FileInterceptor('file', multerConfig))
-  async wordToPdf(
-    @UploadedFile() file: Express.Multer.File,
-    @Res() res: Response,
-  ) {
-    if (!file) throw new BadRequestException('File not uploaded');
-
-    const result = await this.converterService.wordToPdf(file.path);
-
-    res.set({
-      'Content-Type': 'application/pdf',
-      'Content-Disposition': 'attachment; filename=converted.pdf',
-    });
-
-    res.send(result);
+  @UseInterceptors(FileInterceptor('file', documentUpload))
+  async wordToPdf(@UploadedFile() file: Express.Multer.File, @Res() res: Response) {
+    const out = await this.converter.wordToPdf(requireFile(file).path);
+    sendAndCleanup(res, out, MIME.pdf, 'converted.pdf');
   }
 
   @Post('word-html')
-  @UseInterceptors(FileInterceptor('file', multerConfig))
-  async wordToHtml(
-    @UploadedFile() file: Express.Multer.File,
-    @Res() res: Response,
-  ) {
-    if (!file) throw new BadRequestException('File not uploaded');
-
-    const result = await this.converterService.wordToHtml(file.path);
-
-    res.set({
-      'Content-Type': 'text/html; charset=utf-8',
-      'Content-Disposition': 'attachment; filename=converted.html',
-    });
-
-    res.send(result);
+  @UseInterceptors(FileInterceptor('file', documentUpload))
+  async wordToHtml(@UploadedFile() file: Express.Multer.File, @Res() res: Response) {
+    const out = await this.converter.wordToHtml(requireFile(file).path);
+    sendAndCleanup(res, out, MIME.html, 'converted.html');
   }
 
-  // 🔐 PROTECT PDF
+  @Post('pdf-protect')
+  @UseInterceptors(FileInterceptor('file', documentUpload))
+  async pdfProtect(
+    @UploadedFile() file: Express.Multer.File,
+    @Body('password') password: string,
+    @Res() res: Response,
+  ) {
+    const out = await this.converter.pdfProtect(requireFile(file).path, password);
+    sendAndCleanup(res, out, MIME.pdf, 'protected.pdf');
+  }
+
+  @Post('pdf-unlock')
+  @UseInterceptors(FileInterceptor('file', documentUpload))
+  async pdfUnlock(
+    @UploadedFile() file: Express.Multer.File,
+    @Body('password') password: string,
+    @Res() res: Response,
+  ) {
+    const out = await this.converter.pdfUnlock(requireFile(file).path, password);
+    sendAndCleanup(res, out, MIME.pdf, 'unlocked.pdf');
+  }
+
+  @Post('pdf-compress')
+  @UseInterceptors(FileInterceptor('file', documentUpload))
+  async pdfCompress(
+    @UploadedFile() file: Express.Multer.File,
+    @Body('level') level: string,
+    @Res() res: Response,
+  ) {
+    const out = await this.converter.pdfCompress(requireFile(file).path, level);
+    sendAndCleanup(res, out, MIME.pdf, 'compressed.pdf');
+  }
+
   @Post('video-mp3')
-  @UseInterceptors(FileInterceptor('file', multerConfig))
+  @UseInterceptors(FileInterceptor('file', videoUpload))
   async videoToMp3(
     @UploadedFile() file: Express.Multer.File,
     @Body('bitrate') bitrate: string,
     @Res() res: Response,
   ) {
-    if (!file) throw new BadRequestException('File not uploaded');
-
-    const result = await this.converterService.videoToMp3(file.path, bitrate);
-
-    res.set({
-      'Content-Type': 'audio/mpeg',
-      'Content-Disposition': 'attachment; filename=converted.mp3',
-    });
-
-    res.send(result);
+    const out = await this.converter.videoToMp3(requireFile(file).path, bitrate);
+    sendAndCleanup(res, out, MIME.mp3, 'converted.mp3');
   }
 
   @Post('video-compress')
-  @UseInterceptors(FileInterceptor('file', multerConfig))
+  @UseInterceptors(FileInterceptor('file', videoUpload))
   async videoCompress(
     @UploadedFile() file: Express.Multer.File,
     @Body('preset') preset: string,
     @Body('resolution') resolution: string,
     @Res() res: Response,
   ) {
-    if (!file) throw new BadRequestException('File not uploaded');
-
-    const result = await this.converterService.compressVideo(
-      file.path,
-      preset,
-      resolution,
-    );
-
-    res.set({
-      'Content-Type': 'video/mp4',
-      'Content-Disposition': 'attachment; filename=compressed.mp4',
-    });
-
-    res.send(result);
+    const out = await this.converter.compressVideo(requireFile(file).path, preset, resolution);
+    sendAndCleanup(res, out, MIME.mp4, 'compressed.mp4');
   }
 
   @Post('video-cut')
-  @UseInterceptors(FileInterceptor('file', multerConfig))
+  @UseInterceptors(FileInterceptor('file', videoUpload))
   async videoCut(
     @UploadedFile() file: Express.Multer.File,
     @Body('startTime') startTime: string,
     @Body('endTime') endTime: string,
     @Res() res: Response,
   ) {
-    if (!file) throw new BadRequestException('File not uploaded');
-
-    const result = await this.converterService.cutVideo(
-      file.path,
-      startTime,
-      endTime,
-    );
-
-    res.set({
-      'Content-Type': 'video/mp4',
-      'Content-Disposition': 'attachment; filename=clip.mp4',
-    });
-
-    res.send(result);
-  }
-
-  @Post('pdf-protect')
-  @UseInterceptors(FileInterceptor('file', multerConfig))
-  async pdfProtect(
-    @UploadedFile() file: Express.Multer.File,
-    @Body('password') password: string,
-    @Res() res: Response,
-  ) {
-    if (!file) throw new BadRequestException('File not uploaded');
-    if (!password) throw new BadRequestException('Password is required');
-
-    const result = await this.converterService.pdfProtect(
-      file.path,
-      password,
-    );
-
-    res.set({
-      'Content-Type': 'application/pdf',
-      'Content-Disposition': 'attachment; filename=protected.pdf',
-    });
-
-    res.send(result);
-  }
-
-  // 🔓 UNLOCK PDF (FINAL ADD)
-  @Post('pdf-unlock')
-  @UseInterceptors(FileInterceptor('file', multerConfig))
-  async pdfUnlock(
-    @UploadedFile() file: Express.Multer.File,
-    @Body('password') password: string,
-    @Res() res: Response,
-  ) {
-    if (!file) throw new BadRequestException('File not uploaded');
-    if (!password) throw new BadRequestException('Password is required');
-
-    const result = await this.converterService.pdfUnlock(
-      file.path,
-      password,
-    );
-
-    res.set({
-      'Content-Type': 'application/pdf',
-      'Content-Disposition': 'attachment; filename=unlocked.pdf',
-    });
-
-    res.send(result);
+    const out = await this.converter.cutVideo(requireFile(file).path, startTime, endTime);
+    sendAndCleanup(res, out, MIME.mp4, 'clip.mp4');
   }
 }

@@ -1,283 +1,257 @@
 import {
   BadRequestException,
+  HttpException,
   Injectable,
   InternalServerErrorException,
+  Logger,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import * as fs from 'fs';
-import * as os from 'os';
-import { spawn } from 'child_process';
-import { extname, join } from 'path';
-import { convertWithPython } from '../utils/python-converter.util';
+import * as path from 'path';
+import { extname } from 'path';
+import { contentMatchesExtension } from '../common/file-signature';
+import {
+  JobFailedError,
+  JobQueueFullError,
+  JobSpawnError,
+  JobTimeoutError,
+  runJob,
+  tempOutputPath,
+} from '../common/job-runner';
+
+type PythonMode =
+  | 'docx'
+  | 'xlsx'
+  | 'pptx'
+  | 'protect'
+  | 'unlock'
+  | 'excel_pdf'
+  | 'ppt_pdf'
+  | 'word_pdf'
+  | 'word_html';
+
+const VIDEO_EXTS = ['.mp4', '.mov', '.m4v', '.webm', '.mkv', '.avi'];
+
+const DOCUMENT_TIMEOUT_MS = Number(process.env.DOCUMENT_TIMEOUT_MS) || 120_000;
+const VIDEO_TIMEOUT_MS = Number(process.env.VIDEO_TIMEOUT_MS) || 300_000;
+
+function resolveScriptPath(): string {
+  const candidates = [
+    path.join(__dirname, '..', 'scripts', 'convert_pdf.py'),
+    path.join(__dirname, '..', '..', 'src', 'scripts', 'convert_pdf.py'),
+    path.join(process.cwd(), 'src', 'scripts', 'convert_pdf.py'),
+    path.join(process.cwd(), 'dist', 'scripts', 'convert_pdf.py'),
+  ];
+  return candidates.find((candidate) => fs.existsSync(candidate)) ?? candidates[0];
+}
+
+const SCRIPT_PATH = resolveScriptPath();
+const PYTHON_BIN = process.env.PYTHON_BIN || (process.platform === 'win32' ? 'python' : 'python3');
+const FFMPEG_BIN = process.env.FFMPEG_BIN || 'ffmpeg';
+const GHOSTSCRIPT_BIN = process.env.GHOSTSCRIPT_BIN || (process.platform === 'win32' ? 'gswin64c' : 'gs');
+
+export function removeFile(filePath: string | undefined): void {
+  if (!filePath) return;
+  fs.promises.unlink(filePath).catch(() => undefined);
+}
 
 @Injectable()
 export class ConverterService {
+  private readonly logger = new Logger(ConverterService.name);
 
-  async pdfToWord(filePath: string): Promise<Buffer> {
-    this.ensureExtension(filePath, ['.pdf'], 'Please upload a PDF file.');
-    return convertWithPython('docx', filePath);
+  pdfToWord(input: string) {
+    return this.python('docx', input, ['.pdf'], 'Please upload a PDF file.');
   }
 
-  async pdfToExcel(filePath: string): Promise<Buffer> {
-    this.ensureExtension(filePath, ['.pdf'], 'Please upload a PDF file.');
-    return convertWithPython('xlsx', filePath);
+  pdfToExcel(input: string) {
+    return this.python('xlsx', input, ['.pdf'], 'Please upload a PDF file.');
   }
 
-  async excelToPdf(filePath: string): Promise<Buffer> {
-    this.ensureExtension(
-      filePath,
-      ['.xls', '.xlsx'],
-      'Please upload an Excel file (.xls or .xlsx).',
-    );
-    return convertWithPython('excel_pdf', filePath);
+  pdfToPpt(input: string) {
+    return this.python('pptx', input, ['.pdf'], 'Please upload a PDF file.');
   }
 
-  async pdfToPpt(filePath: string): Promise<Buffer> {
-    this.ensureExtension(filePath, ['.pdf'], 'Please upload a PDF file.');
-    return convertWithPython('pptx', filePath);
+  excelToPdf(input: string) {
+    return this.python('excel_pdf', input, ['.xls', '.xlsx'], 'Please upload an Excel file (.xls or .xlsx).');
   }
 
-  async pptToPdf(filePath: string): Promise<Buffer> {
-    this.ensureExtension(
-      filePath,
-      ['.ppt', '.pptx'],
-      'Please upload a PowerPoint file (.ppt or .pptx).',
-    );
-    return convertWithPython('ppt_pdf', filePath);
+  pptToPdf(input: string) {
+    return this.python('ppt_pdf', input, ['.ppt', '.pptx'], 'Please upload a PowerPoint file (.ppt or .pptx).');
   }
 
-  async wordToPdf(filePath: string): Promise<Buffer> {
-    this.ensureExtension(
-      filePath,
-      ['.doc', '.docx'],
-      'Please upload a Word file (.doc or .docx).',
-    );
-    return convertWithPython('word_pdf', filePath);
+  wordToPdf(input: string) {
+    return this.python('word_pdf', input, ['.doc', '.docx'], 'Please upload a Word file (.doc or .docx).');
   }
 
-  async wordToHtml(filePath: string): Promise<Buffer> {
-    this.ensureExtension(
-      filePath,
-      ['.doc', '.docx'],
-      'Please upload a Word file (.doc or .docx).',
-    );
-    return convertWithPython('word_html', filePath);
+  wordToHtml(input: string) {
+    return this.python('word_html', input, ['.doc', '.docx'], 'Please upload a Word file (.doc or .docx).');
   }
 
-  async videoToMp3(filePath: string, bitrate = '192k'): Promise<Buffer> {
-    this.ensureExtension(
-      filePath,
-      ['.mp4', '.mov', '.m4v', '.webm', '.mkv', '.avi'],
-      'Please upload a video file.',
-    );
-
-    const safeBitrate = ['128k', '192k', '256k', '320k'].includes(bitrate)
-      ? bitrate
-      : '192k';
-    return this.convertWithFfmpeg(filePath, 'mp3', [
-      '-vn',
-      '-acodec',
-      'libmp3lame',
-      '-b:a',
-      safeBitrate,
-    ]);
+  pdfProtect(input: string, password: string) {
+    if (!password) this.reject(input, 'Password is required.');
+    if (password.length > 128) this.reject(input, 'Password is too long.');
+    return this.python('protect', input, ['.pdf'], 'Please upload a PDF file.', password);
   }
 
-  async compressVideo(
-    filePath: string,
-    preset = 'balanced',
-    resolution = 'original',
-  ): Promise<Buffer> {
-    this.ensureExtension(
-      filePath,
-      ['.mp4', '.mov', '.m4v', '.webm', '.mkv', '.avi'],
-      'Please upload a video file.',
-    );
+  async pdfUnlock(input: string, password: string) {
+    if (!password) this.reject(input, 'Password is required.');
+    try {
+      return await this.python('unlock', input, ['.pdf'], 'Please upload a PDF file.', password);
+    } catch (error) {
+      if (error instanceof InternalServerErrorException) {
+        throw new BadRequestException('Could not unlock the PDF. Check that the password is correct.');
+      }
+      throw error;
+    }
+  }
 
-    const crfByPreset: Record<string, string> = {
-      balanced: '25',
-      smaller: '30',
-      maximum: '34',
+  async pdfCompress(input: string, level: string): Promise<string> {
+    this.validate(input, ['.pdf'], 'Please upload a PDF file.');
+    const presets: Record<string, string> = {
+      low: '/printer', // light compression, high quality
+      recommended: '/ebook',
+      extreme: '/screen',
     };
-    const scaleByResolution: Record<string, string | null> = {
-      original: null,
+    const output = tempOutputPath('pdf');
+    return this.execute(input, output, GHOSTSCRIPT_BIN, [
+      '-sDEVICE=pdfwrite',
+      '-dCompatibilityLevel=1.5',
+      `-dPDFSETTINGS=${presets[level] ?? presets.recommended}`,
+      '-dNOPAUSE',
+      '-dQUIET',
+      '-dBATCH',
+      '-dSAFER',
+      `-sOutputFile=${output}`,
+      input,
+    ], DOCUMENT_TIMEOUT_MS, 'PDF compression');
+  }
+
+  videoToMp3(input: string, bitrate = '192k') {
+    this.validate(input, VIDEO_EXTS, 'Please upload a video file.');
+    const safeBitrate = ['128k', '192k', '256k', '320k'].includes(bitrate) ? bitrate : '192k';
+    return this.ffmpeg(input, 'mp3', ['-vn', '-acodec', 'libmp3lame', '-b:a', safeBitrate]);
+  }
+
+  compressVideo(input: string, preset = 'balanced', resolution = 'original') {
+    this.validate(input, VIDEO_EXTS, 'Please upload a video file.');
+    const crfByPreset: Record<string, string> = { balanced: '25', smaller: '30', maximum: '34' };
+    const scaleByResolution: Record<string, string> = {
       '1080p': 'scale=-2:1080',
       '720p': 'scale=-2:720',
       '480p': 'scale=-2:480',
     };
-
     const args = [
-      '-vcodec',
-      'libx264',
-      '-preset',
-      'medium',
-      '-crf',
-      crfByPreset[preset] ?? crfByPreset.balanced,
-      '-acodec',
-      'aac',
-      '-b:a',
-      '128k',
-      '-movflags',
-      '+faststart',
+      '-vcodec', 'libx264',
+      '-preset', 'medium',
+      '-crf', crfByPreset[preset] ?? crfByPreset.balanced,
+      '-acodec', 'aac',
+      '-b:a', '128k',
+      '-movflags', '+faststart',
     ];
-    const scale = scaleByResolution[resolution] ?? null;
-    if (scale) {
-      args.unshift('-vf', scale);
-    }
-
-    return this.convertWithFfmpeg(filePath, 'mp4', args);
+    const scale = scaleByResolution[resolution];
+    if (scale) args.unshift('-vf', scale);
+    return this.ffmpeg(input, 'mp4', args);
   }
 
-  async cutVideo(
-    filePath: string,
-    startTime: string,
-    endTime: string,
-  ): Promise<Buffer> {
-    this.ensureExtension(
-      filePath,
-      ['.mp4', '.mov', '.m4v', '.webm', '.mkv', '.avi'],
-      'Please upload a video file.',
-    );
-
+  cutVideo(input: string, startTime: string, endTime: string) {
+    this.validate(input, VIDEO_EXTS, 'Please upload a video file.');
     if (!this.isValidTime(startTime) || !this.isValidTime(endTime)) {
-      this.rejectUnsupported(filePath, 'Start and end time are required.');
+      this.reject(input, 'Start and end time are required (seconds or hh:mm:ss).');
     }
-
-    return this.convertWithFfmpeg(filePath, 'mp4', [
-      '-ss',
-      startTime,
-      '-to',
-      endTime,
-      '-vcodec',
-      'libx264',
-      '-acodec',
-      'aac',
-      '-movflags',
-      '+faststart',
+    return this.ffmpeg(input, 'mp4', [
+      '-ss', startTime,
+      '-to', endTime,
+      '-vcodec', 'libx264',
+      '-acodec', 'aac',
+      '-movflags', '+faststart',
     ]);
   }
 
-  // 🔐 PROTECT PDF
-  async pdfProtect(filePath: string, password: string): Promise<Buffer> {
-    this.ensureExtension(filePath, ['.pdf'], 'Please upload a PDF file.');
+  // ---------------------------------------------------------------- helpers
 
-    if (!password) {
-      this.rejectUnsupported(filePath, 'Password is required');
-    }
+  private python(mode: PythonMode, input: string, exts: string[], message: string, password?: string) {
+    this.validate(input, exts, message);
+    const outputExt = mode === 'protect' || mode === 'unlock' || mode.endsWith('_pdf')
+      ? 'pdf'
+      : mode === 'word_html' ? 'html' : mode;
+    const output = tempOutputPath(outputExt);
+    const args = [SCRIPT_PATH, mode, input, output];
+    if (password !== undefined) args.push('--password-stdin');
+    return this.execute(input, output, PYTHON_BIN, args, DOCUMENT_TIMEOUT_MS, `Conversion (${mode})`, password);
+  }
 
+  private ffmpeg(input: string, outputExt: string, args: string[]) {
+    const output = tempOutputPath(outputExt);
+    return this.execute(
+      input,
+      output,
+      FFMPEG_BIN,
+      ['-y', '-hide_banner', '-loglevel', 'error', '-i', input, ...args, output],
+      VIDEO_TIMEOUT_MS,
+      'Video processing',
+    );
+  }
+
+  /** Runs the job, always deletes the upload, and returns the output path on success. */
+  private async execute(
+    input: string,
+    output: string,
+    command: string,
+    args: string[],
+    timeoutMs: number,
+    label: string,
+    stdin?: string,
+  ): Promise<string> {
     try {
-      return await convertWithPython('protect', filePath, password);
+      await runJob(command, args, { timeoutMs, stdin });
+      if (!fs.existsSync(output)) {
+        throw new InternalServerErrorException(`${label} did not produce an output file.`);
+      }
+      return output;
     } catch (error) {
-      console.error('PDF protect failed:', error);
-      throw new InternalServerErrorException('PDF protection failed');
+      removeFile(output);
+      throw this.toHttpError(error, label);
     } finally {
-      this.removeUploadedFile(filePath);
+      removeFile(input);
     }
   }
 
-  // 🔓 UNLOCK PDF (🔥 THIS WAS MISSING)
-  async pdfUnlock(filePath: string, password: string): Promise<Buffer> {
-    this.ensureExtension(filePath, ['.pdf'], 'Please upload a PDF file.');
-
-    if (!password) {
-      this.rejectUnsupported(filePath, 'Password is required');
+  private toHttpError(error: unknown, label: string): HttpException {
+    if (error instanceof HttpException) return error;
+    if (error instanceof JobQueueFullError) {
+      return new ServiceUnavailableException(error.message);
     }
+    if (error instanceof JobTimeoutError) {
+      this.logger.warn(error.message);
+      return new ServiceUnavailableException(`${label} took too long. Try a smaller file.`);
+    }
+    if (error instanceof JobSpawnError) {
+      this.logger.error(error.message);
+      return new ServiceUnavailableException(`${label} is temporarily unavailable.`);
+    }
+    if (error instanceof JobFailedError) {
+      // Full stderr stays in the server log only — it can contain paths and internals.
+      this.logger.error(`${error.message}\n${error.stderr}`);
+      return new InternalServerErrorException(`${label} failed. The file may be damaged or unsupported.`);
+    }
+    this.logger.error(String(error));
+    return new InternalServerErrorException(`${label} failed.`);
+  }
 
-    try {
-      return await convertWithPython('unlock', filePath, password);
-    } catch (error) {
-      console.error('PDF unlock failed:', error);
-      throw new InternalServerErrorException('PDF unlock failed');
-    } finally {
-      this.removeUploadedFile(filePath);
+  private validate(input: string, exts: string[], message: string): void {
+    const ext = extname(input).toLowerCase();
+    if (!exts.includes(ext)) this.reject(input, message);
+    if (!contentMatchesExtension(input, ext)) {
+      this.reject(input, `The file content does not look like a valid ${ext} file.`);
     }
   }
 
-  private ensureExtension(
-    filePath: string,
-    allowedExtensions: string[],
-    message: string,
-  ): void {
-    const extension = extname(filePath).toLowerCase();
-
-    if (!allowedExtensions.includes(extension)) {
-      this.rejectUnsupported(filePath, message);
-    }
-  }
-
-  private rejectUnsupported(filePath: string, message: string): never {
-    this.removeUploadedFile(filePath);
+  private reject(input: string, message: string): never {
+    removeFile(input);
     throw new BadRequestException(message);
   }
 
-  private removeUploadedFile(filePath: string): void {
-    if (fs.existsSync(filePath)) {
-      fs.unlinkSync(filePath);
-    }
-  }
-
-  private convertWithFfmpeg(
-    inputFilePath: string,
-    outputExtension: string,
-    args: string[],
-  ): Promise<Buffer> {
-    const outputFilePath = join(
-      os.tmpdir(),
-      `converted_${Date.now()}_${Math.round(Math.random() * 1e9)}.${outputExtension}`,
-    );
-
-    return new Promise((resolve, reject) => {
-      const ffmpeg = spawn('ffmpeg', [
-        '-y',
-        '-i',
-        inputFilePath,
-        ...args,
-        outputFilePath,
-      ]);
-
-      let stderr = '';
-      ffmpeg.stderr.on('data', (data: Buffer) => {
-        stderr += data.toString();
-      });
-
-      ffmpeg.on('error', (error: Error) => {
-        this.removeUploadedFile(inputFilePath);
-        reject(
-          new InternalServerErrorException(
-            `FFmpeg is not installed or not available in PATH. ${error.message}`,
-          ),
-        );
-      });
-
-      ffmpeg.on('close', (code: number) => {
-        this.removeUploadedFile(inputFilePath);
-
-        if (code !== 0) {
-          this.removeUploadedFile(outputFilePath);
-          reject(
-            new InternalServerErrorException(
-              `Video conversion failed. ${stderr || 'FFmpeg returned an error.'}`,
-            ),
-          );
-          return;
-        }
-
-        if (!fs.existsSync(outputFilePath)) {
-          reject(new InternalServerErrorException('Output file not generated.'));
-          return;
-        }
-
-        try {
-          const buffer = fs.readFileSync(outputFilePath);
-          this.removeUploadedFile(outputFilePath);
-          resolve(buffer);
-        } catch (error) {
-          reject(error);
-        }
-      });
-    });
-  }
-
   private isValidTime(value: string): boolean {
-    return /^\d+(\.\d+)?$/.test(value) || /^\d{1,2}:\d{2}(:\d{2})?(\.\d+)?$/.test(value);
+    return /^\d+(\.\d+)?$/.test(value ?? '') || /^\d{1,2}:\d{2}(:\d{2})?(\.\d+)?$/.test(value ?? '');
   }
 }

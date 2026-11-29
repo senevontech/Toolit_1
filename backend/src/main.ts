@@ -23,6 +23,11 @@ function normalizeOrigin(origin: string) {
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
+  // Behind Render / nginx: use X-Forwarded-For so rate limiting sees the real client IP.
+  app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS) || 1);
+  app.disable('x-powered-by');
+  app.enableShutdownHooks();
+
   const corsOrigins = (
     process.env.ALLOWED_ORIGINS ??
     process.env.CORS_ORIGIN ??
