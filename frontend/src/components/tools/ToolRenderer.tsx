@@ -1,166 +1,156 @@
 "use client";
 
-import { ComponentType } from "react";
+import type { ComponentType } from "react";
 import dynamic from "next/dynamic";
 
-import ImageCompressor from "@/components/tools/image/ImageCompressor";
-import BackgroundRemover from "@/components/tools/image/BackgroundRemover";
-import CartoonEffectGenerator from "@/components/tools/image/CartoonEffectGenerator";
-import ImageBackgroundBlur from "@/components/tools/image/ImageBackgroundBlur";
-import ImageNoiseReduction from "@/components/tools/image/ImageNoiseReduction";
-import ImageResizer from "@/components/tools/image/ImageResizer";
-import ImageSharpenTool from "@/components/tools/image/ImageSharpenTool";
-import PassportSizeImageGenerator from "@/components/tools/image/PassportSizeImageGenerator";
-import PNGJPGConverter from "@/components/tools/image/PNGJPGConverter";
-import SketchEffectGenerator from "@/components/tools/image/SketchEffectGenerator";
-import WebPConverter from "@/components/tools/image/WebPConverter";
-import WatermarkImage from "@/components/tools/image/WatermarkImage";
-import MergePDF from "@/components/tools/pdf/MergePDF";
-import SplitPDF from "@/components/tools/pdf/SplitPDF";
-import RotatePDF from "@/components/tools/pdf/RotatePDF";
-import PDFCompressor from "@/components/tools/pdf/PDFCompressor";
-import AddWatermarkToPDF from "@/components/tools/pdf/AddWatermarkToPDF";
-import RemovePagesFromPDF from "@/components/tools/pdf/RemovePagesFromPDF";
-import AddPageNumbers from "@/components/tools/pdf/AddPageNumbers";
-import ProtectPDF from "@/components/tools/pdf/ProtectPDF";
-import UnlockPDF from "@/components/tools/pdf/UnlockPDF";
-import PDFToWord from "@/components/tools/pdf/PDFToWord";
-import WordToPDF from "@/components/tools/pdf/WordToPDF";
-import PDFToExcel from "@/components/tools/pdf/PDFToExcel";
-import ExcelToPDF from "@/components/tools/pdf/ExcelToPDF";
-import PDFToPowerPoint from "@/components/tools/pdf/PDFToPowerPoint";
-import PowerPointToPDF from "@/components/tools/pdf/PowerPointToPDF";
-import TXTToPDF from "@/components/tools/pdf/TXTToPDF";
-import WordToHTML from "@/components/tools/pdf/WordToHTML";
-import ThumbnailDownloaderYouTube from "@/components/tools/video/ThumbnailDownloaderYouTube";
-import VideoCompressor from "@/components/tools/video/VideoCompressor";
-import VideoCutter from "@/components/tools/video/VideoCutter";
-import VideoToMP3 from "@/components/tools/video/VideoToMP3";
-import Base64Tool from "@/components/tools/dev/Base64Tool";
-import CSSFormatter from "@/components/tools/dev/CSSFormatter";
-import HTMLFormatter from "@/components/tools/dev/HTMLFormatter";
-import JSFormatter from "@/components/tools/dev/JSFormatter";
-import JWTDecoder from "@/components/tools/dev/JWTDecoder";
-import JSONFormatter from "@/components/tools/dev/JSONFormatter";
-import RegexTester from "@/components/tools/dev/RegexTester";
-import QRGenerator from "@/components/tools/dev/QRGenerator";
-import SQLFormatter from "@/components/tools/dev/SQLFormatter";
-import TimestampConverter from "@/components/tools/dev/TimestampConverter";
-import URLParser from "@/components/tools/dev/URLParser";
-import KeywordDensityChecker from "@/components/tools/seo/KeywordDensityChecker";
-import MetaTagGenerator from "@/components/tools/seo/MetaTagGenerator";
-import OGGenerator from "@/components/tools/seo/OGGenerator";
-import RobotsTxtGenerator from "@/components/tools/seo/RobotsTxtGenerator";
-import SitemapGenerator from "@/components/tools/seo/SitemapGenerator";
-import AgeCalculator from "@/components/tools/calculators/AgeCalculator";
-import CGPAToPercentageCalculator from "@/components/tools/calculators/CGPAToPercentageCalculator";
-import CompoundInterestCalculator from "@/components/tools/calculators/CompoundInterestCalculator";
-import SIPCalculator from "@/components/tools/calculators/SIPCalculator";
-import EMICalculator from "@/components/tools/calculators/EMICalculator";
-import FDCalculator from "@/components/tools/calculators/FDCalculator";
-import GSTCalculator from "@/components/tools/calculators/GSTCalculator";
-import IncomeTaxCalculator from "@/components/tools/calculators/IncomeTaxCalculator";
-import InflationCalculator from "@/components/tools/calculators/InflationCalculator";
-import LoanEMIBreakdownCalculator from "@/components/tools/calculators/LoanEMIBreakdownCalculator";
-import PercentageCalculator from "@/components/tools/calculators/PercentageCalculator";
-import PercentageToCGPACalculator from "@/components/tools/calculators/PercentageToCGPACalculator";
-import RDCalculator from "@/components/tools/calculators/RDCalculator";
-import SalaryInHandCalculator from "@/components/tools/calculators/SalaryInHandCalculator";
-import SimpleInterestCalculator from "@/components/tools/calculators/SimpleInterestCalculator";
+/*
+ * Every tool is code-split into its own chunk, so a tool page only downloads the tool it shows.
+ * Tools in BROWSER_ONLY need window/canvas APIs while loading and are rendered on the client only.
+ */
+type Loader = () => Promise<{ default: ComponentType }>;
 
-const PDFToTXT = dynamic(() => import("@/components/tools/pdf/PDFToTXT"), {
-  ssr: false,
-});
-const ExtractImagesFromPDF = dynamic(
-  () => import("@/components/tools/pdf/ExtractImagesFromPDF"),
-  {
-    ssr: false,
-  }
+const loaders: Record<string, Loader> = {
+  "add-page-numbers": () => import("@/components/tools/pdf/AddPageNumbers"),
+  "add-watermark-to-pdf": () => import("@/components/tools/pdf/AddWatermarkToPDF"),
+  "age-calculator": () => import("@/components/tools/calculators/AgeCalculator"),
+  "audio-converter": () => import("@/components/tools/video/AudioConverter"),
+  "audio-cutter": () => import("@/components/tools/video/AudioCutter"),
+  "background-remover": () => import("@/components/tools/image/BackgroundRemover"),
+  "base64-tool": () => import("@/components/tools/dev/Base64Tool"),
+  "bmi-calculator": () => import("@/components/tools/calculators/BMICalculator"),
+  "cartoon-effect-generator": () => import("@/components/tools/image/CartoonEffectGenerator"),
+  "case-converter": () => import("@/components/tools/text/CaseConverter"),
+  "cgpa-to-percentage-calculator": () => import("@/components/tools/calculators/CGPAToPercentageCalculator"),
+  "collage-maker": () => import("@/components/tools/image/CollageMaker"),
+  "color-converter": () => import("@/components/tools/dev/ColorConverter"),
+  "compound-interest-calculator": () => import("@/components/tools/calculators/CompoundInterestCalculator"),
+  "cron-expression-builder": () => import("@/components/tools/dev/CronExplainer"),
+  "crop-image": () => import("@/components/tools/image/CropImage"),
+  "crop-pdf": () => import("@/components/tools/pdf/CropPDF"),
+  "css-formatter": () => import("@/components/tools/dev/CSSFormatter"),
+  "csv-json-converter": () => import("@/components/tools/dev/CSVJSONConverter"),
+  "date-difference-calculator": () => import("@/components/tools/calculators/DateDifferenceCalculator"),
+  "diff-checker": () => import("@/components/tools/dev/DiffChecker"),
+  "discount-calculator": () => import("@/components/tools/calculators/DiscountCalculator"),
+  "domain-checker": () => import("@/components/tools/dev/DomainChecker"),
+  "emi-calculator": () => import("@/components/tools/calculators/EMICalculator"),
+  "exam-photo-signature-resizer": () => import("@/components/tools/image/ExamPhotoResizer"),
+  "excel-to-pdf": () => import("@/components/tools/pdf/ExcelToPDF"),
+  "extract-images-from-pdf": () => import("@/components/tools/pdf/ExtractImagesFromPDF"),
+  "favicon-generator": () => import("@/components/tools/image/FaviconGenerator"),
+  "fd-calculator": () => import("@/components/tools/calculators/FDCalculator"),
+  "gratuity-calculator": () => import("@/components/tools/calculators/GratuityCalculator"),
+  "gst-calculator": () => import("@/components/tools/calculators/GSTCalculator"),
+  "gst-invoice-generator": () => import("@/components/tools/calculators/GSTInvoiceGenerator"),
+  "hash-generator": () => import("@/components/tools/dev/HashGenerator"),
+  "heic-to-jpg": () => import("@/components/tools/image/HEICToJPG"),
+  "home-loan-eligibility-calculator": () => import("@/components/tools/calculators/HomeLoanEligibilityCalculator"),
+  "hra-calculator": () => import("@/components/tools/calculators/HRACalculator"),
+  "html-formatter": () => import("@/components/tools/dev/HTMLFormatter"),
+  "image-background-blur": () => import("@/components/tools/image/ImageBackgroundBlur"),
+  "image-color-picker": () => import("@/components/tools/image/ImageColorPicker"),
+  "image-compressor": () => import("@/components/tools/image/ImageCompressor"),
+  "image-noise-reduction": () => import("@/components/tools/image/ImageNoiseReduction"),
+  "image-resizer": () => import("@/components/tools/image/ImageResizer"),
+  "image-sharpen-tool": () => import("@/components/tools/image/ImageSharpenTool"),
+  "image-to-text": () => import("@/components/tools/image/ImageToText"),
+  "income-tax-calculator": () => import("@/components/tools/calculators/IncomeTaxCalculator"),
+  "inflation-calculator": () => import("@/components/tools/calculators/InflationCalculator"),
+  "jpg-to-pdf": () => import("@/components/tools/pdf/ImageToPDF"),
+  "js-formatter": () => import("@/components/tools/dev/JSFormatter"),
+  "json-formatter": () => import("@/components/tools/dev/JSONFormatter"),
+  "jwt-decoder": () => import("@/components/tools/dev/JWTDecoder"),
+  "keyword-density-checker": () => import("@/components/tools/seo/KeywordDensityChecker"),
+  "loan-emi-breakdown-calculator": () => import("@/components/tools/calculators/LoanEMIBreakdownCalculator"),
+  "lorem-ipsum-generator": () => import("@/components/tools/dev/LoremIpsumGenerator"),
+  "markdown-preview": () => import("@/components/tools/dev/MarkdownPreview"),
+  "meme-generator": () => import("@/components/tools/image/MemeGenerator"),
+  "merge-pdf": () => import("@/components/tools/pdf/MergePDF"),
+  "meta-tag-generator": () => import("@/components/tools/seo/MetaTagGenerator"),
+  "mute-video": () => import("@/components/tools/video/MuteVideo"),
+  "nps-calculator": () => import("@/components/tools/calculators/NPSCalculator"),
+  "og-generator": () => import("@/components/tools/seo/OGGenerator"),
+  "organize-pdf": () => import("@/components/tools/pdf/OrganizePDF"),
+  "passport-size-image-generator": () => import("@/components/tools/image/PassportSizeImageGenerator"),
+  "password-generator": () => import("@/components/tools/dev/PasswordGenerator"),
+  "pdf-compressor": () => import("@/components/tools/pdf/PDFCompressor"),
+  "pdf-to-excel": () => import("@/components/tools/pdf/PDFToExcel"),
+  "pdf-to-images": () => import("@/components/tools/pdf/PDFToImages"),
+  "pdf-to-powerpoint": () => import("@/components/tools/pdf/PDFToPowerPoint"),
+  "pdf-to-txt": () => import("@/components/tools/pdf/PDFToTXT"),
+  "pdf-to-word": () => import("@/components/tools/pdf/PDFToWord"),
+  "percentage-calculator": () => import("@/components/tools/calculators/PercentageCalculator"),
+  "percentage-to-cgpa-calculator": () => import("@/components/tools/calculators/PercentageToCGPACalculator"),
+  "png-jpg-converter": () => import("@/components/tools/image/PNGJPGConverter"),
+  "powerpoint-to-pdf": () => import("@/components/tools/pdf/PowerPointToPDF"),
+  "ppf-calculator": () => import("@/components/tools/calculators/PPFCalculator"),
+  "protect-pdf": () => import("@/components/tools/pdf/ProtectPDF"),
+  "qr-generator": () => import("@/components/tools/dev/QRGenerator"),
+  "rd-calculator": () => import("@/components/tools/calculators/RDCalculator"),
+  "regex-tester": () => import("@/components/tools/dev/RegexTester"),
+  "remove-duplicate-lines": () => import("@/components/tools/text/RemoveDuplicateLines"),
+  "remove-pages-from-pdf": () => import("@/components/tools/pdf/RemovePagesFromPDF"),
+  "resize-image-to-kb": () => import("@/components/tools/image/ResizeImageToKB"),
+  "robots-txt-generator": () => import("@/components/tools/seo/RobotsTxtGenerator"),
+  "rotate-flip-image": () => import("@/components/tools/image/RotateFlipImage"),
+  "rotate-pdf": () => import("@/components/tools/pdf/RotatePDF"),
+  "salary-in-hand-calculator": () => import("@/components/tools/calculators/SalaryInHandCalculator"),
+  "schema-markup-generator": () => import("@/components/tools/seo/SchemaMarkupGenerator"),
+  "screen-recorder": () => import("@/components/tools/video/ScreenRecorder"),
+  "serp-preview": () => import("@/components/tools/seo/SERPPreview"),
+  "sign-pdf": () => import("@/components/tools/pdf/SignPDF"),
+  "simple-interest-calculator": () => import("@/components/tools/calculators/SimpleInterestCalculator"),
+  "sip-calculator": () => import("@/components/tools/calculators/SIPCalculator"),
+  "sitemap-generator": () => import("@/components/tools/seo/SitemapGenerator"),
+  "sketch-effect-generator": () => import("@/components/tools/image/SketchEffectGenerator"),
+  "speech-to-text": () => import("@/components/tools/text/SpeechToText"),
+  "split-pdf": () => import("@/components/tools/pdf/SplitPDF"),
+  "sql-formatter": () => import("@/components/tools/dev/SQLFormatter"),
+  "text-to-speech": () => import("@/components/tools/text/TextToSpeech"),
+  "thumbnail-downloader-youtube": () => import("@/components/tools/video/ThumbnailDownloaderYouTube"),
+  "timestamp-converter": () => import("@/components/tools/dev/TimestampConverter"),
+  "tip-split-calculator": () => import("@/components/tools/calculators/TipSplitCalculator"),
+  "txt-to-pdf": () => import("@/components/tools/pdf/TXTToPDF"),
+  "unit-converter": () => import("@/components/tools/calculators/UnitConverter"),
+  "unlock-pdf": () => import("@/components/tools/pdf/UnlockPDF"),
+  "url-parser": () => import("@/components/tools/dev/URLParser"),
+  "utm-builder": () => import("@/components/tools/seo/UTMBuilder"),
+  "uuid-generator": () => import("@/components/tools/dev/UUIDGenerator"),
+  "video-compressor": () => import("@/components/tools/video/VideoCompressor"),
+  "video-cutter": () => import("@/components/tools/video/VideoCutter"),
+  "video-to-gif": () => import("@/components/tools/video/VideoToGIF"),
+  "video-to-mp3": () => import("@/components/tools/video/VideoToMP3"),
+  "watermark-image": () => import("@/components/tools/image/WatermarkImage"),
+  "webp-converter": () => import("@/components/tools/image/WebPConverter"),
+  "word-counter": () => import("@/components/tools/text/WordCounter"),
+  "word-to-html": () => import("@/components/tools/pdf/WordToHTML"),
+  "word-to-pdf": () => import("@/components/tools/pdf/WordToPDF"),
+  "xml-formatter": () => import("@/components/tools/dev/XMLFormatter"),
+  "yaml-json-converter": () => import("@/components/tools/dev/YAMLJSONConverter"),
+};
+
+const BROWSER_ONLY = new Set([
+  "crop-pdf",
+  "extract-images-from-pdf",
+  "image-to-text",
+  "pdf-to-images",
+  "pdf-to-txt",
+  "screen-recorder",
+  "sign-pdf",
+]);
+
+function ToolLoading() {
+  return <div className="tool-container animate-pulse" style={{ minHeight: 320 }} aria-busy="true" />;
+}
+
+const components: Record<string, ComponentType> = Object.fromEntries(
+  Object.entries(loaders).map(([slug, load]) => [
+    slug,
+    dynamic(load, { ssr: !BROWSER_ONLY.has(slug), loading: ToolLoading }),
+  ])
 );
-const PDFToImages = dynamic(() => import("@/components/tools/pdf/PDFToImages"), {
-  ssr: false,
-});
 
-const toolComponents: Record<string, ComponentType> = {
-  "age-calculator": AgeCalculator,
-  "background-remover": BackgroundRemover,
-  "base64-tool": Base64Tool,
-  "cartoon-effect-generator": CartoonEffectGenerator,
-  "cgpa-to-percentage-calculator": CGPAToPercentageCalculator,
-  "compound-interest-calculator": CompoundInterestCalculator,
-  "css-formatter": CSSFormatter,
-  "emi-calculator": EMICalculator,
-  "excel-to-pdf": ExcelToPDF,
-  "fd-calculator": FDCalculator,
-  "gst-calculator": GSTCalculator,
-  "image-background-blur": ImageBackgroundBlur,
-  "income-tax-calculator": IncomeTaxCalculator,
-  "html-formatter": HTMLFormatter,
-  "image-compressor": ImageCompressor,
-  "image-noise-reduction": ImageNoiseReduction,
-  "image-resizer": ImageResizer,
-  "image-sharpen-tool": ImageSharpenTool,
-  "inflation-calculator": InflationCalculator,
-  "js-formatter": JSFormatter,
-  "jwt-decoder": JWTDecoder,
-  "json-formatter": JSONFormatter,
-  "keyword-density-checker": KeywordDensityChecker,
-  "loan-emi-breakdown-calculator": LoanEMIBreakdownCalculator,
-  "merge-pdf": MergePDF,
-  "meta-tag-generator": MetaTagGenerator,
-  "og-generator": OGGenerator,
-  "thumbnail-downloader-youtube": ThumbnailDownloaderYouTube,
-  "pdf-compressor": PDFCompressor,
-  "add-watermark-to-pdf": AddWatermarkToPDF,
-  "remove-pages-from-pdf": RemovePagesFromPDF,
-  "extract-images-from-pdf": ExtractImagesFromPDF,
-  "pdf-to-images": PDFToImages,
-  "add-page-numbers": AddPageNumbers,
-  "pdf-to-excel": PDFToExcel,
-  "pdf-to-powerpoint": PDFToPowerPoint,
-  "pdf-to-txt": PDFToTXT,
-  "pdf-to-word": PDFToWord,
-  "percentage-calculator": PercentageCalculator,
-  "passport-size-image-generator": PassportSizeImageGenerator,
-  "png-jpg-converter": PNGJPGConverter,
-  "percentage-to-cgpa-calculator": PercentageToCGPACalculator,
-  "powerpoint-to-pdf": PowerPointToPDF,
-  "protect-pdf": ProtectPDF,
-  "qr-generator": QRGenerator,
-  "rd-calculator": RDCalculator,
-  "regex-tester": RegexTester,
-  "robots-txt-generator": RobotsTxtGenerator,
-  "rotate-pdf": RotatePDF,
-  "salary-in-hand-calculator": SalaryInHandCalculator,
-  "sip-calculator": SIPCalculator,
-  "sketch-effect-generator": SketchEffectGenerator,
-  "simple-interest-calculator": SimpleInterestCalculator,
-  "split-pdf": SplitPDF,
-  "sql-formatter": SQLFormatter,
-  "sitemap-generator": SitemapGenerator,
-  "timestamp-converter": TimestampConverter,
-  "txt-to-pdf": TXTToPDF,
-  "unlock-pdf": UnlockPDF,
-  "url-parser": URLParser,
-  "video-compressor": VideoCompressor,
-  "video-cutter": VideoCutter,
-  "video-to-mp3": VideoToMP3,
-  "watermark-image": WatermarkImage,
-  "webp-converter": WebPConverter,
-  "word-to-html": WordToHTML,
-  "word-to-pdf": WordToPDF,
-};
-
-type ToolRendererProps = {
-  slug: string;
-};
-
-export default function ToolRenderer({ slug }: ToolRendererProps) {
-  const Component = toolComponents[slug];
-
-  if (!Component) {
-    return null;
-  }
-
-  return <Component />;
+export default function ToolRenderer({ slug }: { slug: string }) {
+  const Component = components[slug];
+  return Component ? <Component /> : null;
 }

@@ -1,0 +1,8 @@
+node_modules
+.next
+.next-dev
+.next-test
+out
+dist
+.env*
+!.env.example

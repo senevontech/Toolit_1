@@ -1,21 +1,11 @@
 import { Controller, Get } from '@nestjs/common';
-import { HealthService } from './health.service';
+import { SkipThrottle } from '@nestjs/throttler';
 
-@Controller('health')
+@Controller('api/health')
+@SkipThrottle()
 export class HealthController {
-  constructor(private readonly healthService: HealthService) {}
-
   @Get()
-  getHealth() {
-    return {
-      status: 'ok',
-      uptimeSeconds: Math.round(process.uptime()),
-      timestamp: new Date().toISOString(),
-    };
-  }
-
-  @Get('ready')
-  getReadiness() {
-    return this.healthService.getReadiness();
+  health() {
+    return { status: 'ok', uptime: Math.round(process.uptime()) };
   }
 }

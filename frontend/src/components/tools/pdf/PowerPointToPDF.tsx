@@ -1,56 +1,17 @@
 "use client";
 
-import { useState } from "react";
-import { convertFile } from "@/lib/api";
+import ServerConvertTool, { withExt } from "@/components/tools/common/ServerConvertTool";
 
 export default function PowerPointToPDF() {
-
-  const [file, setFile] = useState<File | null>(null);
-  const [loading, setLoading] = useState(false);
-
-  const convert = async () => {
-
-    if (!file) return;
-
-    try {
-
-      setLoading(true);
-
-      await convertFile(
-        "/converter/ppt-pdf",
-        file,
-        "converted.pdf"
-      );
-
-    } catch (err) {
-
-      alert("Conversion failed");
-
-    } finally {
-
-      setLoading(false);
-
-    }
-
-  };
-
   return (
-    <div className="p-6">
-
-      <input
-        type="file"
-        accept=".ppt,.pptx"
-        onChange={(e)=>setFile(e.target.files?.[0] || null)}
-      />
-
-      <button
-        onClick={convert}
-        disabled={!file || loading}
-        className="mt-4 bg-blue-600 text-white px-4 py-2"
-      >
-        {loading ? "Converting..." : "Convert to PDF"}
-      </button>
-
-    </div>
+    <ServerConvertTool
+      title="PowerPoint to PDF"
+      description="Convert PowerPoint presentations (.ppt or .pptx) into a PDF for easy sharing."
+      endpoint="/converter/ppt-pdf"
+      accept=".ppt,.pptx"
+      extensions={[".ppt", ".pptx"]}
+      actionLabel="Convert to PDF"
+      outputName={withExt("pdf")}
+    />
   );
 }

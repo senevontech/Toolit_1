@@ -20,7 +20,6 @@ yarn-error.log*
 .env.local
 .env.development
 .env.production
-.env.example
 
 # uploads / temp files
 uploads/
@@ -46,3 +45,7 @@ docker-data/
 # misc
 *.tmp
 *.cache
+# python
+__pycache__/
+*.pyc
+.venv/

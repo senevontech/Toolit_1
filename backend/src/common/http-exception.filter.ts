@@ -33,6 +33,12 @@ export class HttpExceptionFilter implements ExceptionFilter {
       error: serializeError(exception),
     });
 
+    // a streamed download already started: can't send JSON any more
+    if (response.headersSent) {
+      response.end();
+      return;
+    }
+
     response.status(statusCode).json({
       statusCode,
       message,
@@ -63,10 +69,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       }
     }
 
-    if (exception instanceof Error) {
-      return exception.message;
-    }
-
+    // non-HTTP errors can contain internals (paths, stderr): log them, never send them
     return 'Internal server error';
   }
 }

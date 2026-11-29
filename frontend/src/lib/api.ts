@@ -1,58 +1,69 @@
 import { getPublicApiUrl } from "@/lib/env";
 
+// validated by lib/env.ts (throws on a malformed NEXT_PUBLIC_API_URL)
 export const API_URL = getPublicApiUrl();
-const JOB_POLL_INTERVAL_MS = 1200;
-const JOB_TIMEOUT_MS = 3 * 60 * 1000;
-
-type ConversionJobStatus =
-  | { jobId: string; status: "queued" | "processing" }
-  | { jobId: string; status: "completed"; downloadUrl: string; completedAt?: string }
-  | { jobId: string; status: "failed"; error?: string };
 
 export function apiEndpoint(endpoint: string) {
   const normalizedEndpoint = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
   return `${API_URL}${normalizedEndpoint}`;
 }
 
+export type ConvertOptions = {
+  /** Called with 0–100 while the file uploads, then `null` while the server processes it. */
+  onProgress?: (percent: number | null) => void;
+  signal?: AbortSignal;
+};
+
+/** Uploads a file to a backend converter and returns the resulting blob. */
+export function convertToBlob(
+  endpoint: string,
+  file: File,
+  fields: Record<string, string> = {},
+  options: ConvertOptions = {}
+): Promise<Blob> {
+  const formData = new FormData();
+  formData.append("file", file);
+  Object.entries(fields).forEach(([key, value]) => formData.append(key, value));
+
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", apiEndpoint(endpoint));
+    xhr.responseType = "blob";
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) {
+        const percent = Math.round((event.loaded / event.total) * 100);
+        options.onProgress?.(percent >= 100 ? null : percent);
+      }
+    };
+    xhr.upload.onload = () => options.onProgress?.(null);
+
+    xhr.onload = async () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(xhr.response as Blob);
+        return;
+      }
+      reject(new Error(await readErrorMessage(xhr.status, xhr.response as Blob)));
+    };
+    xhr.onerror = () =>
+      reject(new Error("Could not reach the conversion server. Check your connection and try again."));
+    xhr.onabort = () => reject(new DOMException("Upload cancelled", "AbortError"));
+
+    options.signal?.addEventListener("abort", () => xhr.abort());
+    xhr.send(formData);
+  });
+}
+
+/** Backwards-compatible helper: convert and immediately download. */
 export async function convertFile(
   endpoint: string,
   file: File,
   downloadName: string,
-  fields: Record<string, string> = {}
+  fields: Record<string, string> = {},
+  options: ConvertOptions = {}
 ) {
-  const formData = new FormData();
-  formData.append("file", file);
-  Object.entries(fields).forEach(([key, value]) => {
-    formData.append(key, value);
-  });
-
-  const res = await fetch(apiEndpoint(endpoint), {
-    method: "POST",
-    body: formData
-  });
-
-  if (!res.ok) {
-    const message = await getErrorMessage(res);
-    throw new Error(message || "Conversion failed");
-  }
-
-  const payload = (await res.json()) as { jobId?: string; status?: string };
-  if (!payload.jobId) {
-    throw new Error("Conversion queue did not return a job id.");
-  }
-
-  const status = await waitForJob(payload.jobId);
-  if (status.status === "failed") {
-    throw new Error(status.error || "Conversion failed");
-  }
-
-  if (status.status !== "completed") {
-    throw new Error("Conversion did not complete successfully.");
-  }
-
-  const blob = await downloadJobResult(status.downloadUrl);
+  const blob = await convertToBlob(endpoint, file, fields, options);
   const url = URL.createObjectURL(blob);
-
   const a = document.createElement("a");
   a.href = url;
   a.download = downloadName;
@@ -62,66 +73,18 @@ export async function convertFile(
   window.setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
-async function waitForJob(jobId: string): Promise<ConversionJobStatus> {
-  const startedAt = Date.now();
+async function readErrorMessage(status: number, body: Blob | null): Promise<string> {
+  if (status === 429) return "Too many requests. Please wait a minute and try again.";
+  if (status === 413) return "This file is too large for the server.";
 
-  while (Date.now() - startedAt < JOB_TIMEOUT_MS) {
-    const res = await fetch(`${API_URL}/converter/jobs/${jobId}`, {
-      method: "GET"
-    });
-
-    if (!res.ok) {
-      const message = await getErrorMessage(res);
-      throw new Error(message || "Failed to read conversion job status");
-    }
-
-    const payload = (await res.json()) as ConversionJobStatus;
-
-    if (payload.status === "completed" || payload.status === "failed") {
-      return payload;
-    }
-
-    await delay(JOB_POLL_INTERVAL_MS);
+  try {
+    const text = body ? await body.text() : "";
+    const payload = JSON.parse(text);
+    if (typeof payload?.message === "string") return payload.message;
+    if (Array.isArray(payload?.message)) return payload.message.join(", ");
+  } catch {
+    // not JSON
   }
-
-  throw new Error("Conversion timed out. Please try again.");
-}
-
-async function downloadJobResult(downloadUrl: string) {
-  const absoluteUrl = downloadUrl.startsWith("http")
-    ? downloadUrl
-    : `${API_URL}${downloadUrl}`;
-
-  const res = await fetch(absoluteUrl, {
-    method: "GET"
-  });
-
-  if (!res.ok) {
-    const message = await getErrorMessage(res);
-    throw new Error(message || "Failed to download converted file");
-  }
-
-  return res.blob();
-}
-
-function delay(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-async function getErrorMessage(res: Response): Promise<string> {
-  const contentType = res.headers.get("content-type") ?? "";
-
-  if (contentType.includes("application/json")) {
-    const payload = await res.json().catch(() => null);
-
-    if (typeof payload?.message === "string") {
-      return payload.message;
-    }
-
-    if (Array.isArray(payload?.message)) {
-      return payload.message.join(", ");
-    }
-  }
-
-  return res.text().catch(() => "");
+  if (status === 503) return "The server is busy right now. Please try again shortly.";
+  return "Conversion failed. Please try again.";
 }

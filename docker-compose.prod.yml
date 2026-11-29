@@ -1,38 +1,12 @@
-version: "3.9"
-
 services:
-  mongo:
-    image: mongo:7
-    restart: unless-stopped
-    volumes:
-      - mongo-data:/data/db
-
-  redis:
-    image: redis:7-alpine
-    restart: unless-stopped
-
   backend:
     build:
       context: ./backend
     restart: unless-stopped
     env_file:
       - ./backend/.env
-    depends_on:
-      - mongo
-      - redis
     ports:
       - "5000:5000"
-
-  worker:
-    build:
-      context: ./backend
-    restart: unless-stopped
-    command: ["npm", "run", "worker"]
-    env_file:
-      - ./backend/.env
-    depends_on:
-      - mongo
-      - redis
 
   frontend:
     build:
@@ -45,6 +19,3 @@ services:
       - backend
     ports:
       - "3000:80"
-
-volumes:
-  mongo-data:

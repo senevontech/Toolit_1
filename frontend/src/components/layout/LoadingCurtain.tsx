@@ -30,9 +30,9 @@ export default function LoadingCurtain() {
           src="/logo/logo-white.png"
           alt="Toolmitra"
           width={160}
-          height={52}
+          height={34}
           priority
-          style={{ objectFit: "contain" }}
+          style={{ objectFit: "contain", height: "auto" }}
         />
       </div>
     </div>

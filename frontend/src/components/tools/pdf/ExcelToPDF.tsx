@@ -1,56 +1,18 @@
 "use client";
 
-import { useState } from "react";
-import { convertFile } from "@/lib/api";
+import ServerConvertTool, { withExt } from "@/components/tools/common/ServerConvertTool";
 
 export default function ExcelToPDF() {
-
-  const [file, setFile] = useState<File | null>(null);
-  const [loading, setLoading] = useState(false);
-
-  const convert = async () => {
-
-    if (!file) return;
-
-    try {
-
-      setLoading(true);
-
-      await convertFile(
-        "/converter/excel-pdf",
-        file,
-        "converted.pdf"
-      );
-
-    } catch (err) {
-
-      alert("Conversion failed");
-
-    } finally {
-
-      setLoading(false);
-
-    }
-
-  };
-
   return (
-    <div className="p-6">
-
-      <input
-        type="file"
-        accept=".xls,.xlsx"
-        onChange={(e)=>setFile(e.target.files?.[0] || null)}
-      />
-
-      <button
-        onClick={convert}
-        disabled={!file || loading}
-        className="mt-4 bg-blue-600 text-white px-4 py-2"
-      >
-        {loading ? "Converting..." : "Convert to PDF"}
-      </button>
-
-    </div>
+    <ServerConvertTool
+      title="Excel to PDF"
+      description="Convert Excel spreadsheets (.xls or .xlsx) into a print-ready PDF."
+      endpoint="/converter/excel-pdf"
+      accept=".xls,.xlsx"
+      extensions={[".xls", ".xlsx"]}
+      actionLabel="Convert to PDF"
+      outputName={withExt("pdf")}
+      note="Set the print area in Excel first if you only need part of a sheet."
+    />
   );
 }

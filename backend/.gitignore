@@ -39,3 +39,6 @@ coverage/
 # misc
 *.tmp
 *.cache
+# python
+__pycache__/
+*.pyc

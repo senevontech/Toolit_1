@@ -1,18 +1,10 @@
 services:
-  mongo:
-    image: mongo
+  backend:
+    build: ./backend
     ports:
-      - "27017:27017"
-    volumes:
-      - mongo-data:/data/db
-  redis:
-    image: redis:7-alpine
-    ports:
-      - "6379:6379"
-    command: ["redis-server", "--appendonly", "yes"]
-    volumes:
-      - redis-data:/data
-
-volumes:
-  mongo-data:
-  redis-data:
+      - "5000:5000"
+    environment:
+      PORT: 5000
+      ALLOWED_ORIGINS: http://localhost:3000
+      MAX_CONCURRENT_JOBS: 2
+    restart: unless-stopped

@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ChangeEvent } from "react";
+import { useState, type ChangeEvent } from "react";
 import Image from "next/image";
 import { Download, Image as ImageIcon, Loader2, Upload, X } from "lucide-react";
 import { downloadFile } from "@/lib/downloadUtils";
+import { useObjectUrl } from "@/lib/useObjectUrl";
 
 type ProcessedImageResult = {
   file: File;
@@ -43,27 +44,8 @@ export default function ImageUploadToolShell({
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const previewUrl = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
-  const processedPreviewUrl = useMemo(
-    () => (processed ? URL.createObjectURL(processed.file) : null),
-    [processed]
-  );
-
-  useEffect(() => {
-    return () => {
-      if (previewUrl) {
-        URL.revokeObjectURL(previewUrl);
-      }
-    };
-  }, [previewUrl]);
-
-  useEffect(() => {
-    return () => {
-      if (processedPreviewUrl) {
-        URL.revokeObjectURL(processedPreviewUrl);
-      }
-    };
-  }, [processedPreviewUrl]);
+  const previewUrl = useObjectUrl(file);
+  const processedPreviewUrl = useObjectUrl(processed?.file);
 
   const onFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     const nextFile = event.target.files?.[0] ?? null;

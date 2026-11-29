@@ -5,15 +5,18 @@ const primaryLinks = [
   { label: "Home", href: "/" },
   { label: "Features", href: "/#features" },
   { label: "About", href: "/#about" },
-  { label: "Privacy", href: "/privacy-policy" },
-  { label: "Pricing", href: "/studio" },
+  { label: "All Tools", href: "/tools/" },
+  { label: "हिंदी टूल्स", href: "/hi/" },
+  { label: "Privacy", href: "/privacy-policy/" },
 ];
 
+// Social profiles are configured via env so the footer never links to placeholder pages.
 const socialLinks = [
-  { label: "Facebook", href: "https://facebook.com", external: true },
-  { label: "Instagram", href: "https://instagram.com", external: true },
+  { label: "Facebook", href: process.env.NEXT_PUBLIC_FACEBOOK_URL, external: true },
+  { label: "Instagram", href: process.env.NEXT_PUBLIC_INSTAGRAM_URL, external: true },
+  { label: "X / Twitter", href: process.env.NEXT_PUBLIC_TWITTER_URL, external: true },
   { label: "Website", href: "https://senevon.in", external: true },
-];
+].filter((item): item is { label: string; href: string; external: boolean } => Boolean(item.href));
 
 export default function Footer() {
   const year = new Date().getFullYear();
@@ -89,6 +92,3 @@ export default function Footer() {
     </footer>
   );
 }
-
-
-

@@ -10,13 +10,18 @@ import {
   Image as ImageIcon,
   Search,
   Video,
+  Type,
   Sparkles,
+  ShieldCheck,
+  Server,
   type LucideIcon,
 } from "lucide-react";
 
 import JsonLd from "@/components/seo/JsonLd";
+import ToolPageActions from "@/components/tools/common/ToolPageActions";
 import ToolRenderer from "@/components/tools/ToolRenderer";
-import { getToolBySlug, tools } from "@/lib/tools";
+import { getToolBySlug, tools, type ToolMeta } from "@/lib/tools";
+import { TOOL_CONTENT, type FAQ } from "@/lib/toolContent";
 import {
   buildBreadcrumbStructuredData,
   buildToolMetadata,
@@ -87,6 +92,17 @@ const CATEGORY_META: Record<
       "Copy the generated output directly into your site or CMS.",
     ],
   },
+  "Text Tools": {
+    icon: Type,
+    accent: "#ff875c",
+    copy:
+      "This text utility helps you count, clean up, convert and listen to text instantly in your browser, without pasting it into any third-party service.",
+    steps: [
+      "Type or paste your text into the input box.",
+      "Choose the conversion or option you need.",
+      "Copy or download the result.",
+    ],
+  },
   Calculators: {
     icon: Calculator,
     accent: "#ff875c",
@@ -126,21 +142,41 @@ export function generateMetadata({
   return buildToolMetadata(tool);
 }
 
-function buildFaq(toolName: string) {
-  return [
+function buildFaq(tool: ToolMeta): FAQ[] {
+  const specific = TOOL_CONTENT[tool.slug]?.faqs ?? [];
+  const privacy: FAQ =
+    tool.processing === "server"
+      ? {
+          question: `Are my files safe with ${tool.name}?`,
+          answer: `${tool.name} uploads your file over an encrypted connection to our server, converts it and deletes both the upload and the result immediately after the download. Files are never stored or shared.`,
+        }
+      : {
+          question: `Are my files uploaded when I use ${tool.name}?`,
+          answer: `No. ${tool.name} runs entirely in your browser, so your files and data never leave your device.`,
+        };
+  const generic: FAQ[] = [
     {
-      question: `Is ${toolName} free to use?`,
-      answer: `${toolName} is available as a free browser-based tool on Toolmitra.`,
+      question: `Is ${tool.name} free to use?`,
+      answer: `Yes. ${tool.name} is completely free on Toolmitra, with no sign-up and no watermark.`,
     },
     {
-      question: `Do I need to install software for ${toolName}?`,
-      answer: `No installation is required. You can use ${toolName} directly in your browser.`,
-    },
-    {
-      question: `Can I use ${toolName} on mobile?`,
-      answer: `${toolName} works in a responsive web interface, so it can be used on desktop and mobile browsers.`,
+      question: `Can I use ${tool.name} on mobile?`,
+      answer: `Yes. ${tool.name} works in any modern browser on Android, iPhone, Windows and Mac.`,
     },
   ];
+  // don't repeat the privacy question if the hand-written FAQs already answer it
+  const coversPrivacy = specific.some((faq) => /upload|stored|saved|safe/i.test(faq.question));
+  return [...specific, ...(coversPrivacy ? [] : [privacy]), ...generic];
+}
+
+function getRelatedTools(currentSlug: string, category: string) {
+  const picked = (TOOL_CONTENT[currentSlug]?.related ?? [])
+    .map((slug) => tools.find((tool) => tool.slug === slug))
+    .filter((tool): tool is ToolMeta => Boolean(tool));
+  const sameCategory = tools.filter(
+    (tool) => tool.category === category && tool.slug !== currentSlug && !picked.includes(tool)
+  );
+  return [...picked, ...sameCategory].slice(0, 6);
 }
 
 export default function ToolPage({ params }: { params: { slug: string } }) {
@@ -149,7 +185,8 @@ export default function ToolPage({ params }: { params: { slug: string } }) {
 
   const meta = CATEGORY_META[tool.category];
   const categoryIcon = meta?.icon ?? Sparkles;
-  const faqs = buildFaq(tool.name);
+  const faqs = buildFaq(tool);
+  const relatedTools = getRelatedTools(tool.slug, tool.category);
   const CategoryIcon = categoryIcon;
 
   return (
@@ -218,6 +255,20 @@ export default function ToolPage({ params }: { params: { slug: string } }) {
 
             <div className="tool-page__meta-row">
               <span className="tool-page__meta-pill">{tool.category}</span>
+              <span className="tool-page__meta-pill inline-flex items-center gap-1">
+                {tool.processing === "server" ? (
+                  <>
+                    <Server size={12} /> Secure server · auto-deleted
+                  </>
+                ) : (
+                  <>
+                    <ShieldCheck size={12} /> Runs in your browser
+                  </>
+                )}
+              </span>
+            </div>
+            <div style={{ marginTop: "0.75rem" }}>
+              <ToolPageActions slug={tool.slug} name={tool.name} />
             </div>
           </div>
         </section>
@@ -226,6 +277,37 @@ export default function ToolPage({ params }: { params: { slug: string } }) {
           <div className="tool-page__workspace-body">
             <ToolRenderer slug={tool.slug} />
           </div>
+        </section>
+
+        {/* Compact FAQ + related tools under the tool. The FAQ must stay visible:
+            Google requires FAQPage structured data to match on-page content. */}
+        <section className="tool-page__extras mt-6 grid gap-6 lg:grid-cols-2">
+          <div className="tm-faq">
+            <h2 className="mb-3 text-lg font-extrabold">{tool.name} FAQ</h2>
+            {faqs.map((faq) => (
+              <details key={faq.question}>
+                <summary>{faq.question}</summary>
+                <p>{faq.answer}</p>
+              </details>
+            ))}
+          </div>
+
+          {relatedTools.length ? (
+            <div>
+              <h2 className="mb-3 text-lg font-extrabold">Related tools</h2>
+              <div className="tm-related-grid">
+                {relatedTools.map((relatedTool) => (
+                  <Link key={relatedTool.slug} href={`/tools/${relatedTool.slug}/`} className="tm-related-card">
+                    <span aria-hidden className="text-xl">{relatedTool.icon}</span>
+                    <span>
+                      <span className="tm-related-card__name block">{relatedTool.name}</span>
+                      <span className="tm-related-card__desc block">{relatedTool.description}</span>
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          ) : null}
         </section>
       </div>
     </div>

@@ -1,43 +1,25 @@
-# Base image
-FROM node:20-bullseye
+FROM node:20-bookworm-slim
 
-# Install system dependencies: LibreOffice + Python + Poppler (for pdf2image)
+# System tools used by the converters:
+#  LibreOffice (office <-> pdf), FFmpeg (video), Ghostscript (pdf compression), Poppler (pdf2image)
 RUN apt-get update && \
-    apt-get install -y \
-      libreoffice \
-      ffmpeg \
-      python3 \
-      python3-pip \
-      poppler-utils \
+    apt-get install -y --no-install-recommends \
+      libreoffice-writer libreoffice-calc libreoffice-impress \
+      ffmpeg ghostscript poppler-utils \
+      python3 python3-pip fonts-dejavu fonts-noto-core \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Python PDF conversion libraries
-RUN pip3 install --no-cache-dir \
-    pdf2docx \
-    pdfplumber \
-    openpyxl \
-    pdf2image \
-    python-pptx \
-    PyPDF2 \
-    PyMuPDF
-
-# Set working directory
 WORKDIR /usr/src/app
 
-# Copy package files
+COPY requirements.txt ./
+RUN pip3 install --no-cache-dir --break-system-packages -r requirements.txt
+
 COPY package*.json ./
+RUN npm ci
 
-# Install dependencies
-RUN npm install
-
-# Copy source code
 COPY . .
+RUN npx nest build && npm prune --omit=dev
 
-# Build the NestJS app
-RUN npm run build
-
-# Expose the API port (Render maps this automatically)
+ENV NODE_ENV=production
 EXPOSE 5000
-
-# Start the application
-CMD ["npm", "run", "start:prod"]
+CMD ["node", "dist/main.js"]

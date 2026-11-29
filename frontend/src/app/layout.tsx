@@ -1,11 +1,13 @@
 import "./globals.css";
-import type { Metadata } from "next";
+import "./tools-common.css";
+import type { Metadata, Viewport } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { Zap, Home, Menu } from "lucide-react";
 
 import Footer from "@/components/layout/Footer";
 import LoadingCurtain from "@/components/layout/LoadingCurtain";
+import SiteScripts from "@/components/layout/SiteScripts";
 import ThemeBoot from "@/components/theme/ThemeBoot";
 import ThemeModeToggle from "@/components/theme/ThemeModeToggle";
 import { categories } from "@/lib/tools";
@@ -55,8 +57,19 @@ export const metadata: Metadata = {
   icons: {
     icon: [{ url: "/favicon.png", type: "image/png" }],
     shortcut: "/favicon.png",
-    apple: "/favicon.png",
+    apple: "/icons/icon-192.png",
   },
+  // modern replacement for the deprecated apple-mobile-web-app-capable tag
+  other: { "mobile-web-app-capable": "yes" },
+  appleWebApp: {
+    capable: true,
+    title: siteName,
+    statusBarStyle: "black-translucent",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#020202",
 };
 
 export default function RootLayout({
@@ -93,8 +106,8 @@ export default function RootLayout({
               <Image
                 src="/logo/logo-white.png"
                 alt="Toolmitra"
-                width={120}
-                height={40}
+                width={1031}
+                height={222}
                 priority
                 style={{
                   objectFit: "contain",
@@ -167,6 +180,7 @@ export default function RootLayout({
         <LoadingCurtain />
         <main className="flex-1 w-full">{children}</main>
         <Footer />
+        <SiteScripts />
       </body>
     </html>
   );

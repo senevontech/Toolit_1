@@ -1,49 +1,31 @@
-import {
-  MiddlewareConsumer,
-  Module,
-  NestModule,
-  RequestMethod,
-} from '@nestjs/common';
-import { ConfigModule, ConfigService } from '@nestjs/config';
-import { MongooseModule } from '@nestjs/mongoose';
-import { HealthController } from './health.controller';
-import { HealthService } from './health.service';
-import { RequestIdMiddleware } from './common/request-id.middleware';
-import { RequestLoggingMiddleware } from './common/request-logging.middleware';
-import { RateLimitMiddleware } from './common/rate-limit.middleware';
-import { validateBackendEnv } from './config/env.validation';
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { TempSweeperService } from './common/temp-sweeper.service';
 import { ConverterModule } from './converter/converter.module';
 import { DomainModule } from './domain/domain.module';
+import { HealthController } from './health.controller';
+import { RequestIdMiddleware } from './common/request-id.middleware';
+import { RequestLoggingMiddleware } from './common/request-logging.middleware';
 
 @Module({
-  controllers: [HealthController],
-  providers: [HealthService],
   imports: [
-    ConfigModule.forRoot({
-      isGlobal: true,
-      validate: validateBackendEnv,
-    }),
-    MongooseModule.forRootAsync({
-      inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        uri: config.get<string>('MONGO_URI'),
-        onConnectionCreate: () => {
-          console.log('MongoDB Atlas connected successfully');
-        },
-      }),
-    }),
+    ConfigModule.forRoot({ isGlobal: true }),
+    // Global default: 60 requests / minute / IP. Heavy endpoints override this.
+    ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 60 }]),
     ConverterModule,
     DomainModule,
   ],
+  controllers: [HealthController],
+  providers: [
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    TempSweeperService,
+  ],
 })
 export class AppModule implements NestModule {
+  // request IDs + one structured log line per request (from main's observability work)
   configure(consumer: MiddlewareConsumer) {
-    consumer
-      .apply(RequestIdMiddleware, RequestLoggingMiddleware)
-      .forRoutes({ path: '*', method: RequestMethod.ALL });
-
-    consumer
-      .apply(RateLimitMiddleware)
-      .forRoutes({ path: 'converter/*', method: RequestMethod.ALL });
+    consumer.apply(RequestIdMiddleware, RequestLoggingMiddleware).forRoutes('*');
   }
 }

@@ -1,54 +1,47 @@
-import { diskStorage } from 'multer';
-import { extname } from 'path';
-import * as fs from 'fs';
-import * as path from 'path';
+import { BadRequestException } from '@nestjs/common';
 import { randomUUID } from 'crypto';
+import * as fs from 'fs';
+import { diskStorage, Options } from 'multer';
+import { extname, resolve } from 'path';
 
-const uploadPath = path.resolve(process.cwd(), 'uploads');
+export const UPLOAD_DIR = resolve(process.env.UPLOAD_DIR || './uploads');
 
-// create uploads folder if not exists
-if (!fs.existsSync(uploadPath)) {
-  fs.mkdirSync(uploadPath, { recursive: true });
+if (!fs.existsSync(UPLOAD_DIR)) {
+  fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 }
 
-export const multerConfig = {
-  storage: diskStorage({
-    destination: uploadPath,
-    filename: (req, file, cb) => {
-      const ext = extname(file.originalname).toLowerCase();
-      cb(null, `${randomUUID()}${ext}`);
+const MB = 1024 * 1024;
+
+export const DOCUMENT_EXTENSIONS = ['.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx', '.txt'];
+export const VIDEO_EXTENSIONS = ['.mp4', '.mov', '.m4v', '.webm', '.mkv', '.avi'];
+export const AUDIO_EXTENSIONS = ['.mp3', '.wav', '.ogg', '.opus', '.flac', '.m4a', '.aac'];
+
+function buildMulterOptions(maxSizeMb: number, allowedExtensions: string[]): Options {
+  return {
+    storage: diskStorage({
+      destination: UPLOAD_DIR,
+      filename: (_req, file, cb) => {
+        cb(null, `${Date.now()}-${randomUUID()}${extname(file.originalname).toLowerCase()}`);
+      },
+    }),
+    limits: {
+      fileSize: maxSizeMb * MB,
+      files: 1,
+      fields: 10,
     },
-  }),
+    fileFilter: (_req, file, cb) => {
+      const ext = extname(file.originalname).toLowerCase();
+      if (allowedExtensions.includes(ext)) {
+        cb(null, true);
+      } else {
+        cb(new BadRequestException(`Unsupported file type: ${ext || 'unknown'}`));
+      }
+    },
+  };
+}
 
-  limits: {
-    fileSize: 200 * 1024 * 1024, // 200MB limit
-  },
-
-  fileFilter: (req, file, cb) => {
-
-    const allowedTypes = [
-      '.doc',
-      '.docx',
-      '.xls',
-      '.xlsx',
-      '.ppt',
-      '.pptx',
-      '.pdf',
-      '.txt',
-      '.mp4',
-      '.mov',
-      '.m4v',
-      '.webm',
-      '.mkv',
-      '.avi',
-    ];
-
-    const ext = extname(file.originalname).toLowerCase();
-
-    if (allowedTypes.includes(ext)) {
-      cb(null, true);
-    } else {
-      cb(new Error('Unsupported file type'), false);
-    }
-  }
-};
+export const documentUpload = buildMulterOptions(Number(process.env.MAX_DOCUMENT_MB) || 50, DOCUMENT_EXTENSIONS);
+export const videoUpload = buildMulterOptions(Number(process.env.MAX_VIDEO_MB) || 100, VIDEO_EXTENSIONS);
+export const audioUpload = buildMulterOptions(Number(process.env.MAX_AUDIO_MB) || 50, AUDIO_EXTENSIONS);
+/** audio converter also accepts video files (extract audio) */
+export const audioOrVideoUpload = buildMulterOptions(Number(process.env.MAX_VIDEO_MB) || 100, [...AUDIO_EXTENSIONS, ...VIDEO_EXTENSIONS]);

@@ -1,4 +1,7 @@
+import { Suspense } from "react";
+
 import JsonLd from "@/components/seo/JsonLd";
+import MyToolsStrip from "@/components/tools/common/MyToolsStrip";
 import { tools } from "@/lib/tools";
 import {
   absoluteUrl,
@@ -6,7 +9,7 @@ import {
   buildMetadata,
 } from "@/lib/seo";
 
-import AllToolsClient from "../home2/AllToolsClient";
+import AllToolsClient from "./AllToolsClient";
 
 export const metadata = buildMetadata({
   title: "All Tools",
@@ -48,12 +51,15 @@ export default function ToolsPage() {
             All Tools
           </h1>
           <p className="tools-directory-hero__desc mt-3 max-w-xl text-base leading-relaxed">
-            Browse every tool for image optimization, PDF workflows, developer
+            Browse every tool for image optimization, PDF workflows, text, developer
             tasks, and calculators all in one place.
           </p>
+          <MyToolsStrip className="mt-6" />
         </div>
       </section>
-      <AllToolsClient />
+      <Suspense fallback={null}>
+        <AllToolsClient />
+      </Suspense>
     </>
   );
 }

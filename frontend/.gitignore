@@ -2,6 +2,8 @@
 # Node Modules
 # =========================
 node_modules/
+.next-dev/
+.next-test/
 */node_modules/
 
 # =========================

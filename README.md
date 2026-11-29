@@ -1,82 +1,79 @@
-# Production Online Tools Platform
+# Toolmitra — Free Online Tools
+
+Next.js (static export) frontend + NestJS backend for the conversions that cannot run in the browser.
+
+Most tools (image, most PDF, developer, text, calculators, SEO) run **entirely in the browser** — files never leave the user's device.
+The backend is only used for Office ↔ PDF, PDF → Word/Excel/PowerPoint, Protect/Unlock PDF, server-side PDF compression and video processing.
 
 ## Frontend
+
+```bash
 cd frontend
+cp .env.example .env.local   # set NEXT_PUBLIC_API_URL / NEXT_PUBLIC_SITE_URL
 npm install
-npm run dev
+npm run dev                  # http://localhost:3000
+npm run build                # static export -> frontend/dist
+npm run lint                 # ESLint (next/core-web-vitals)
+npm run typecheck            # tsc + tool-registry check
+npm test                     # logic tests for tool helpers
+python scripts/generate-og-images.py   # regenerate social preview images (needs Pillow)
+```
 
 ## Backend
+
+```bash
 cd backend
+cp .env.example .env
 npm install
-npm run dev
+pip install -r requirements.txt
+npm run start:dev            # http://localhost:5000
+npm test                     # file validation + job runner tests
+```
 
-## MongoDB
-Use Docker:
-docker-compose up
+System dependencies (installed automatically in the Docker image):
 
-Backend runs on http://localhost:5000
-Frontend runs on http://localhost:3000
+| Tool | Used for |
+|---|---|
+| Python 3 + `requirements.txt` | PDF → Word / Excel / PPT, protect / unlock |
+| LibreOffice | Word / Excel / PPT → PDF, Word → HTML |
+| FFmpeg | Video → MP3, compress, cut |
+| Ghostscript | Server-side PDF compression |
 
-For deployment:
-- Backend reads `PORT` automatically and binds to `0.0.0.0`
-- Set one of `ALLOWED_ORIGINS`, `CORS_ORIGIN`, or `FRONTEND_URL` to your deployed frontend URL
+Or run everything with Docker:
 
-## Production baseline
+```bash
+docker compose up --build
+```
 
-Frontend:
-- Set `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_SITE_URL`
-- Run `npm run verify`
-- Run `npm run build` from `frontend`
+## Configuration (backend)
 
-Backend:
-- Copy `backend/.env.example` to your deployment environment
-- Ensure MongoDB is reachable via `MONGO_URI`
-- Ensure Redis is reachable via `REDIS_URL`
-- Install Python 3 and `pip3 install -r requirements.txt`
-- Install LibreOffice and set `LIBREOFFICE_PATH` if it is not on the default path
-- Run `npm run verify`
-- Run `npx nest build` or `npm run build`
-- Run the API with `npm run start:prod`
-- Run the worker with `npm run worker`
+See `backend/.env.example`. Key settings:
 
-Operational checks:
-- `GET /health` should return status `ok`
-- `GET /health/ready` should report Mongo, Redis, and queue readiness plus queue counts
-- Converter routes are rate-limited by environment-configurable limits
-- Upload validation now checks file extension and detected file signature where possible
-- Converter uploads enqueue async jobs and require the worker plus Redis to be running
-- Queue jobs now retry with backoff and retain bounded completed/failed job history
+- `ALLOWED_ORIGINS` — comma-separated frontend URLs allowed by CORS
+- `MAX_DOCUMENT_MB` / `MAX_VIDEO_MB` — upload limits (default 50 / 100)
+- `MAX_CONCURRENT_JOBS` / `MAX_QUEUED_JOBS` — conversion concurrency (default 2 / 20)
+- `DOCUMENT_TIMEOUT_MS` / `VIDEO_TIMEOUT_MS` — hard kill timeouts
 
-## CI and quality gates
+Built-in protections: per-IP rate limiting (60 req/min, 10/min on converters), magic-byte file validation,
+streamed responses, automatic deletion of uploads and outputs, and a sweeper for stale temp files.
 
-Frontend:
-- `npm run validate:env`
-- `npm run typecheck`
-- `npm run lint`
-- `npm run test`
-- `npm run build`
+Health check: `GET /api/health`
 
-Backend:
-- `npm run validate:env`
-- `npm run typecheck`
-- `npm run lint`
-- `npm run test`
-- `npm run build:app`
+## Adding a tool
 
-GitHub Actions:
-- Workflow file: `.github/workflows/ci.yml`
-- Runs frontend and backend gates separately on push and pull request
+1. Create the component in `frontend/src/components/tools/<category>/`.
+2. Register metadata (name, slug, description, category, icon) in `frontend/src/lib/tools.ts`.
+3. Map the slug to the component in `frontend/src/components/tools/ToolRenderer.tsx`.
+4. Optionally add FAQs and related tools in `frontend/src/lib/toolContent.ts`.
+5. Run `python scripts/generate-og-images.py` to create its social preview image.
+6. Optional: add a Hindi landing page in `frontend/src/lib/i18n/hi.ts`.
 
-## Containers
+`npm run typecheck` fails if a tool is listed without a component, or if `toolContent.ts` references an unknown slug.
 
-Frontend container:
-- `frontend/Dockerfile`
-- Serves the static export with Nginx
+Tools that upload files must set `processing: "server"` in `tools.ts` so the page shows the correct privacy notice.
 
-Backend container:
-- `backend/Dockerfile`
-- Includes Python, LibreOffice, and Poppler for file conversions
+## Notes
 
-Full stack compose:
-- `docker-compose.prod.yml`
-- Builds frontend, backend API, worker, Redis, and MongoDB
+- `@next/next/no-img-element` is disabled: previews use `blob:`/`data:` URLs and the static export sets `images.unoptimized`, so `next/image` adds nothing.
+- The AI background remover loads Transformers.js (Apache-2.0) and the MODNet model (Apache-2.0) from a CDN on first use. Avoid `@imgly/background-removal` — it is AGPL-3.0.
+- CI (`.github/workflows/ci.yml`) runs lint, type checks, tests and builds for both apps.
